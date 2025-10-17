@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta name="description" content="{{ app_data['description'] }}">
+    <meta name="keywords" content="{{ app_data['keywords'] }}">
+    <meta name="author" content="{{ app_data['author'] }}">
+    <link rel="icon" href="../../../../favicon.ico">
+
+    <title>{{ app_data['html_title'] }}</title>
+
+    <!-- Bootstrap core CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-GLhlTQ8iRABdZLl6O3oVMWSktQOp6b7In1Zl3/Jr59b6EGGoI1aFkw7cmDA6j6gD" crossorigin="anonymous">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js" integrity="sha384-w76AqPfDkMBDXo30jS1Sgez6pr3x5MlQ1ZAGC+nuZB+EYdgRZgiwxhTBTkF7CXvN" crossorigin="anonymous"></script>
+    <script src="index3.js"></script>   
+
+    <style>
+
+    </style>
+
+<script>
+  function toggleAll(source) {
+    checkboxes = document.getElementsByName('steps');
+    for(var i=0;i<checkboxes.length;i++) {
+      checkboxes[i].checked = source.checked;
+    }
+  }
+  function toggleTrain(source) {
+    const trainSteps = ["6","7","8","9","10","11","12","13"];
+    trainSteps.forEach(id=>{
+      document.querySelector("input[value='"+id+"']").checked = source.checked;
+    });
+  }
+
+
+    // --------- Funciones de proceso en Lote ---------
+    function ajustarAlturas() {
+      var vh = Math.max(document.documentElement.clientHeight, window.innerHeight || 0);
+      var h_f3 = Math.floor(vh * 0.60);
+      var h_f4 = Math.floor(vh * 0.40);
+      var h_f5 = Math.floor(vh * 0.25);
+      var h_f6 = Math.floor(vh * 0.25);
+      var h_f7 = Math.floor(vh * 0.10);
+      var margen = 28;
+
+      var f3 = document.getElementById("f3_iframe");
+      if (f3) f3.height = Math.max(80, h_f3 - margen);
+      var f4 = document.getElementById("f4_iframe");
+      if (f4) f4.height = Math.max(80, h_f4 - margen);
+
+      function setRows(id, px) {
+        var t = document.getElementById(id);
+        if (!t) return;
+        var filas = Math.max(3, Math.floor(px / 18));
+        t.setAttribute("rows", String(filas));
+      }
+      setRows("f5_txt", h_f5 - margen);
+      setRows("f6_txt", h_f6 - margen);
+      setRows("f7_txt", h_f7 - margen);
+    }
+    window.addEventListener('load', ajustarAlturas);
+    window.addEventListener('resize', ajustarAlturas);
+
+    // --------- Helpers HTML para iframes (sin CSS) ---------
+    function _htmlImgWithBg(url, bghex) {
+      var bg = bghex || "#FFFFFF";
+      return '<!DOCTYPE html><html><head><meta charset="utf-8"></head>' +
+             '<body bgcolor="'+ bg +'" leftmargin="0" topmargin="0" marginwidth="0" marginheight="0">' +
+             '<table width="100%" cellspacing="0" cellpadding="0" border="0">' +
+             '<tr><td align="center" valign="top">' +
+             '<img src="' + url + '" width="100%">' +
+             '</td></tr></table></body></html>';
+    }
+
+    // Colores de fondo por frame (grises distintos)
+    var GRIS_F3 = "#F0F0F0"; // Frame 3
+    var GRIS_F4 = "#E8E8E8"; // Frame 4
+
+    function previewArch(nombreTif) {
+      var f3 = document.getElementById('f3_iframe');
+      if (!f3) return;
+      if (!nombreTif) { f3.src = 'about:blank'; return; }
+      var base = nombreTif.replace(/\.[^.]+$/, '');
+      var rel = '/static/temp/' + base + '_orig.png';
+      var url = rel + '?cb=' + (new Date()).getTime();
+      f3.srcdoc = _htmlImgWithBg(url, GRIS_F3);
+    }
+
+    function setFrame4Model(base) {
+      var f4 = document.getElementById('f4_iframe');
+      if (!f4) return;
+      var rel = '/static/temp/' + base + '1.png';
+      var url = rel + '?cb=' + (new Date()).getTime();
+      f4.srcdoc = _htmlImgWithBg(url, GRIS_F4);
+    }
+
+    function loadTextTo(id, url) {
+      var ta = document.getElementById(id);
+      if (!ta) return;
+      fetch(url + '?cb=' + (new Date()).getTime())
+        .then(function(r){ if (!r.ok) return ''; return r.text(); })
+        .then(function(t){ ta.value = t || ''; })
+        .catch(function(){ ta.value = ''; });
+    }
+
+    // Actualiza TODOS los frames (3, 4, 5, 6 y 7) al cambiar "arch"
+    function previewAll(nombreTif) {
+      if (!nombreTif) return;
+      previewArch(nombreTif);               // frame 3
+      var base = nombreTif.replace(/\.[^.]+$/, '');
+      setFrames47(base);                    // frames 4–7
+    }
+
+    // Actualiza SOLO frames 4–7 desde base
+    function setFrames47(base) {
+      if (!base) return;
+      setFrame4Model(base);
+      loadTextTo('f5_txt', '/static/temp/' + base + '1.txt');
+      loadTextTo('f6_txt', '/static/temp/' + base + '2.txt');
+      loadTextTo('f7_txt', '/static/temp/' + base + '3.txt');
+    }
+
+    // Refrescar 4–7 desde la selección del combo
+    function refreshFrames47FromSelection() {
+      var sel = document.querySelector('select[name="arch"]');
+      if (!sel || !sel.value) return;
+      var base = sel.value.replace(/\.[^.]+$/, '');
+      setFrames47(base);
+    }
+
+    // --------- Barra de Progreso (gris = % de avance, sin polling) ---------
+    var _progTimer = null;
+    var _progValue = 0;
+
+    function setBarPercent(pct, msg) {
+      var inner = document.getElementById('pg_inner');
+      var label = document.getElementById('pg_label');
+      _progValue = Math.max(0, Math.min(100, parseFloat(pct || 0)));
+      if (inner) {
+        // gris (más oscuro) representa el avance; ancho = porcentaje
+        inner.setAttribute('bgcolor', _progValue > 0 ? '#888888' : '#DDDDDD');
+        inner.width = Math.floor(_progValue) + '%';
+      }
+      if (label) label.textContent = _progValue.toFixed(1) + '% - ' + (msg || '');
+    }
+
+    function resetBar() {
+      if (_progTimer) { clearInterval(_progTimer); _progTimer = null; }
+      _progValue = 0;
+      var inner = document.getElementById('pg_inner');
+      var label = document.getElementById('pg_label');
+      if (inner) {
+        inner.width = '0%';
+        inner.setAttribute('bgcolor', '#DDDDDD');   // sin avance
+      }
+      if (label) label.textContent = '0.0% - Esperando...';
+    }
+
+    // Avance suave local hasta ~95% mientras el backend procesa
+    function rampTo(target, speedMs) {
+      if (_progTimer) clearInterval(_progTimer);
+      target = Math.max(0, Math.min(100, target || 95));
+      var step = function() {
+        var delta = Math.max(0.2, (target - _progValue) * 0.05);
+        _progValue = Math.min(target, _progValue + delta);
+        setBarPercent(_progValue, 'Procesando...');
+        if (_progValue >= target - 0.01) {
+          clearInterval(_progTimer); _progTimer = null;
+        }
+      };
+      _progTimer = setInterval(step, speedMs || 150);
+    }
+
+    function completeProgress(msg) {
+      if (_progTimer) { clearInterval(_progTimer); _progTimer = null; }
+      setBarPercent(100, msg || 'Completado');
+    }
+
+    // --------- Envíos (AJAX) para activar barra en Descargar/Procesar/Procesar todos ---------
+    // Utilidad: POST con fetch manteniendo el botón submitter pulsado en FormData
+    function postFormAjax(formEl, doneCb, errorCb, progressMsg) {
+      resetBar();
+      setBarPercent(1, progressMsg || 'Iniciando...');
+      rampTo(95, 150);
+
+      var fd = new FormData(formEl);
+
+      // Añadir el submitter si existe (por ejemplo name="otra")
+      var submitter = formEl.__lastSubmitter;
+      if (submitter && submitter.name) {
+        fd.append(submitter.name, submitter.value || '');
+      }
+
+      fetch(formEl.action, { method: 'POST', body: fd })
+        .then(function(res){ return res.text(); })
+        .then(function(){
+          completeProgress('Completado');
+          if (typeof doneCb === 'function') doneCb();
+        })
+        .catch(function(){
+          setBarPercent(0, 'Error en proceso');
+          if (typeof errorCb === 'function') errorCb();
+        });
+    }
+
+    // ---- Descargar (activa barra + recarga para refrescar listas/combos) ----
+    function onDescargarSubmit(ev) {
+      ev.preventDefault();
+      var form = ev.target;
+      postFormAjax(form, function(){ location.reload(); }, null, 'Descargando...');
+    }
+
+    // ---- Procesar (una imagen) (activa barra + refresca frames 4–7) ----
+    function onProcesarSubmit(ev) {
+      ev.preventDefault();
+      var form = ev.target;
+      postFormAjax(form, function(){
+        // Tras procesar, el backend deja archivos en /static/temp => refrescamos frames 4–7
+        refreshFrames47FromSelection();
+      }, null, 'Procesando imagen...');
+    }
+
+    // ---- Procesar todos (activa barra + refresca 4–7) ----
+    function procesarTodos() {
+      // Construimos un FormData equivalente
+      var fd = new FormData();
+      var modelo  = document.querySelector('select[name="modelo"]');
+      var entrena = document.querySelector('select[name="entrena"]');
+      var ppr     = document.querySelector('input[name="ppr"]');
+      var pcl     = document.querySelector('input[name="pcl"]');
+      var qplb    = document.querySelector('input[name="qplb"]');
+
+      fd.append('modelo',  modelo ? (modelo.value || '') : '');
+      fd.append('entrena', entrena ? (entrena.value || '') : '');
+      fd.append('arch', '__ALL__');
+      if (ppr && ppr.checked) fd.append('ppr', '1');
+      if (pcl && pcl.checked) fd.append('pcl', '1');
+      fd.append('qplb', qplb ? (qplb.value || '3') : '3');
+
+      resetBar();
+      setBarPercent(1, 'Iniciando lote...');
+      rampTo(95, 150);
+
+      fetch('/procesar', { method: 'POST', body: fd })
+        .then(function(){
+          completeProgress('Lote completado');
+          refreshFrames47FromSelection();
+        })
+        .catch(function(){ setBarPercent(0, 'Error en proceso'); });
+    }
+
+    // ---- REINICIAR (copia descarga -> uploads, borra carpetas y reinicia) ----
+    function reiniciar() {
+      resetBar();
+      setBarPercent(1, 'Reiniciando...');
+      rampTo(95, 150);
+
+      // Se asume que el backend implementa POST /reiniciar con la lógica:
+      //  a) Copiar static\descarga\ -> static\uploads\
+      //  b) Eliminar archivos en static\descarga\, static\entrena\, static\evalua\
+      //  c) Reiniciar proceso (y limpiar temp si corresponde)
+      fetch('/reiniciar', { method: 'POST' })
+        .then(function(){ completeProgress('Reinicio completado'); })
+        .then(function(){ location.reload(); }) // recargar para reflejar estado limpio
+        .catch(function(){ setBarPercent(0, 'Error al reiniciar'); });
+    }
+
+    // Guardar el botón submitter usado (para preservarlo en AJAX)
+    function rememberSubmitter(e) {
+      var form = e.target.form || e.currentTarget.form || (e.currentTarget && e.currentTarget.closest && e.currentTarget.closest('form'));
+      if (form) form.__lastSubmitter = e.target || e.currentTarget;
+    }
+
+    // Inicio: reset barra y previsualizar selección si hay; refrescar 4–7
+    window.addEventListener('load', function() {
+      resetBar();
+      var sel = document.querySelector('select[name="arch"]');
+      if (sel && sel.value) {
+        previewArch(sel.value);
+        refreshFrames47FromSelection();
+      }
+      // Atar listeners para capturar el botón submitter
+      var submitButtons = document.querySelectorAll('input[type="submit"], button[type="submit"]');
+      for (var i=0; i<submitButtons.length; i++) {
+        submitButtons[i].addEventListener('click', rememberSubmitter, true);
+      }
+    });
+</script>
+
+  </head>
+
+  <body>
+
+    {% include 'includes/_navbar.html' %}
+
+    <main role="main" class="container">
+      <div class="container">
+        <div class="starter-template">
+          <hr style="padding-top: 100px;">
+          {% block body %}
+          {% endblock %}
+        </div>
+      </div>
+
+    </main><!-- /.container -->
+
+    <!-- Bootstrap core JavaScript
+    ================================================== -->
+    <!-- Placed at the end of the document so the pages load faster -->
+    <script src="https://code.jquery.com/jquery-3.6.3.min.js" integrity="sha256-pvPw+upLPUjgMXY0G+8O0xUf+/Im1MZjXxxgOcBQBXU=" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.6/dist/umd/popper.min.js" integrity="sha384-oBqDVmMz9ATKxIep9tiCxS/Z9fNfEXiDAYTujMAeBAsjFuCZSmKbSSUnQlmh/jp3" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.min.js" integrity="sha384-mQ93GR66B00ZXjt0YO5KlohRA5SY2XofN4zfuZxLkoj1gXtW8ANNCe9d5Y3eG5eD" crossorigin="anonymous"></script>
+  </body>
+</html>

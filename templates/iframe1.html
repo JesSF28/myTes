@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Modelos</title></head>
+<body bgcolor="#DDDDDD">
+
+<table border="0" width="100%">
+  <tr valign="top">
+    <!-- Columna izquierda: MODELOS -->
+    <td width="50%">
+      <table border="0" width="100%">
+        <tr><td><b>Modelos de segmentación</b></td></tr>
+
+        <!-- Master: TODOS -->
+        <tr>
+          <td>
+            <input type="checkbox" id="chk_all" value="ALL" onclick="toggleAll(this)">
+            <b>Todos</b>
+          </td>
+        </tr>
+
+        <!-- Lista de modelos -->
+        <tr><td><input type="checkbox" name="modelos" value="otsu_threshold"> Otsu</td></tr>
+        <tr><td><input type="checkbox" name="modelos" value="sauvola_threshold"> Sauvola</td></tr>
+        <tr><td><input type="checkbox" name="modelos" value="adaptive_threshold"> Adaptive</td></tr>
+        <tr><td><input type="checkbox" name="modelos" value="kmeans_thresholding"> KMeans</td></tr>
+        <tr><td><input type="checkbox" name="modelos" value="fuzzy_cmeans_thresholding"> Fuzzy C-Means</td></tr>
+        <tr><td><input type="checkbox" name="modelos" value="telea_thresholding"> Telea</td></tr>
+        <tr><td><input type="checkbox" name="modelos" value="apply_gvf_active_contour"> GVF Active Contour</td></tr>
+        <tr><td><input type="checkbox" name="modelos" value="pso_threshold"> PSO</td></tr>
+        <tr><td><input type="checkbox" name="modelos" value="apply_chan_vese"> Chan-Vese</td></tr>
+        <tr><td><input type="checkbox" name="modelos" value="process_image_with_genetic_algorithm"> Algoritmo Genético</td></tr>
+        <tr><td><input type="checkbox" name="modelos" value="apply_morphological_reconstruction"> Morph. Reconstruction</td></tr>
+        <tr><td><input type="checkbox" name="modelos" value="prp4.ChanVeseSegmentation"> damaged-repaired image pairs DiffHDR</td></tr>
+        <tr><td><input type="checkbox" name="modelos" value="prp2.preproc2"> Modelo Propuesto</td></tr>
+      </table>
+    </td>
+
+    <!-- Columna derecha: POST-PROCESO -->
+    <td width="50%">
+      <table border="0" width="100%">
+        <tr><td><b>Post-proceso</b></td></tr>
+        <tr>
+          <td>
+            <input type="checkbox" id="post_text_cb" value="1"> Texto Post-proceso
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <input type="checkbox" id="post_keywords_cb" value="1"> Palabras clave
+          </td>
+          <td>
+            N°: <input type="number" id="num_keywords_in" value="3" min="1" max="10">
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+
+<script>
+function toggleAll(master) {
+  var boxes = document.getElementsByName('modelos');
+  for (var i=0; i<boxes.length; i++) boxes[i].checked = master.checked;
+}
+function syncMaster() {
+  var boxes = document.getElementsByName('modelos');
+  var allChecked = true, anyChecked = false;
+  for (var i=0; i<boxes.length; i++) {
+    if (boxes[i].checked) anyChecked = true; else allChecked = false;
+  }
+  document.getElementById('chk_all').checked = allChecked && anyChecked;
+}
+document.addEventListener('change', function(e) {
+  if (e.target && e.target.name === 'modelos') syncMaster();
+});
+
+// Responder al padre cuando pida la selección
+window.addEventListener('message', function(e){
+  var d = e.data || {};
+  if (d.type === 'requestSelection') {
+    var boxes = document.getElementsByName('modelos');
+    var models = [];
+    for (var i=0; i<boxes.length; i++) if (boxes[i].checked) models.push(boxes[i].value);
+    if (models.length === 0) models = ['otsu_threshold'];
+
+    var postText = document.getElementById('post_text_cb').checked;
+    var postKw   = document.getElementById('post_keywords_cb').checked;
+    var numKw    = document.getElementById('num_keywords_in').value || '3';
+
+    window.parent.postMessage({
+      type: 'modelsSelection',
+      models: models,
+      post_text: postText,
+      post_keywords: postKw,
+      num_keywords: numKw
+    }, '*');
+  }
+}, false);
+</script>
+
+</body>
+</html>
+
+
+
+
+
+
+
+
+

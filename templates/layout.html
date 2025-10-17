@@ -16,65 +16,144 @@
     <script src="index3.js"></script>   
 
     <style>
-      .container {
-          display: flex;
-          align-items: center; /* Alinea verticalmente los elementos */
-      }
-      .image {
-          width: 300px;
-          height: 220px;
-          margin-right: 20px;
-          border: 2px solid black; 
-          border-radius: 10px;
-          overflow-y: scroll; 
-      }
-      .image2 {
-          width: 240px;
-          height: 190px;
-          margin-right: 20px;
-          border: 2px solid black; 
-          border-radius: 10px;
-      }
-      .image-text{
-          position: absolute;
-          top: 50%;
-          left: 50%;
-          transform: translate (-50%, -50%);
-          z-index: 1;
-          color: white;
-          font-size: 20px;
-          font-weight: bold;
-          margin: 0 auto;
-      }
-      .text {
-          width: 300px;
-          height: 220px;
-          font-size: 12px;
-          margin-right: 20px;
-          border: 2px solid black; 
-          border-radius: 10px;
-          font-family: Arial, sans-serif;
-          overflow-x: hidden; 
-          overflow-y: scroll; 
-      }
-      .columnas {
-          display: flex;
-          justify-content: space-between; /* Divide el espacio entre las columnas */
-      }
-      .columna {
-          width: 48%; /* Ajusta el ancho de cada columna */
-          margin-right: 1%; /* Espacio entre las columnas */
-        /*  opcionalmente, puedes agregar más estilo a cada columna, como padding, etc. */
-      }
-      .este {
-        height: 20em;
-        line-height: 1em;
-        overflow-x: scroll;
-        overflow-y: scroll;
-        width: 100%;
-        border: 1px solid;
-      }
+
     </style>
+
+<script>
+  function toggleAll(source) {
+    checkboxes = document.getElementsByName('steps');
+    for(var i=0;i<checkboxes.length;i++) {
+      checkboxes[i].checked = source.checked;
+    }
+  }
+  function toggleTrain(source) {
+    const trainSteps = ["6","7","8","9","10","11","12","13"];
+    trainSteps.forEach(id=>{
+      document.querySelector("input[value='"+id+"']").checked = source.checked;
+    });
+  }
+
+
+  function ajustarAlturas() {
+      var vh = Math.max(document.documentElement.clientHeight, window.innerHeight || 0);
+      var h_f1 = Math.floor(vh * 0.20);
+      var h_f2 = Math.floor(vh * 0.20);
+      var h_f3 = Math.floor(vh * 0.60);
+      var h_f4 = Math.floor(vh * 0.40);
+      var h_f5 = Math.floor(vh * 0.25);
+      var h_f6 = Math.floor(vh * 0.25);
+      var h_f7 = Math.floor(vh * 0.10);
+      var margen = 28;
+
+      var f3 = document.getElementById("f3_iframe");
+      if (f3) f3.height = Math.max(80, h_f3 - margen);
+      var f4 = document.getElementById("f4_iframe");
+      if (f4) f4.height = Math.max(80, h_f4 - margen);
+
+      function setRows(id, px) {
+        var t = document.getElementById(id);
+        if (!t) return;
+        var filas = Math.max(3, Math.floor(px / 18));
+        t.setAttribute("rows", String(filas));
+      }
+      setRows("f5_txt", h_f5 - margen);
+      setRows("f6_txt", h_f6 - margen);
+      setRows("f7_txt", h_f7 - margen);
+    }
+    window.addEventListener('load', ajustarAlturas);
+    window.addEventListener('resize', ajustarAlturas);
+
+    // ---- Helpers de actualización de frames sin recargar (sin CSS) ----
+    function _htmlImgWithBg(url, bg) {
+      return '<!DOCTYPE html><html><head><meta charset="utf-8"></head>' +
+             '<body bgcolor="' + bg + '" leftmargin="0" topmargin="0" marginwidth="0" marginheight="0">' +
+             '<table width="100%" cellspacing="0" cellpadding="0" border="0">' +
+             '<tr><td align="center" valign="top">' +
+             '<img src="' + url + '" width="100%">' +
+             '</td></tr></table></body></html>';
+    }
+
+    function previewArch(nombreTif) {
+      var f3 = document.getElementById('f3_iframe');
+      if (!f3) return;
+      if (!nombreTif) { f3.src = 'about:blank'; return; }
+      var base = nombreTif.replace(/\.[^.]+$/, '');
+      var rel = '/static/temp/' + base + '_orig.png';
+      var url = rel + '?cb=' + (new Date()).getTime();
+      // FRAME 3: gris #EEEEEE
+      f3.srcdoc = _htmlImgWithBg(url, '#EEEEEE');
+    }
+
+    function setFrame4Model(base) {
+      var f4 = document.getElementById('f4_iframe');
+      if (!f4) return;
+      var rel = '/static/temp/' + base + '1.png';
+      var url = rel + '?cb=' + (new Date()).getTime();
+      // FRAME 4: gris #DDDDDD
+      f4.srcdoc = _htmlImgWithBg(url, '#DDDDDD');
+    }
+
+    function loadTextTo(id, url) {
+      var ta = document.getElementById(id);
+      if (!ta) return;
+      fetch(url + '?cb=' + (new Date()).getTime())
+        .then(function(r){
+          if (!r.ok) return '';
+          return r.text();
+        })
+        .then(function(t){ ta.value = t || ''; })
+        .catch(function(){ ta.value = ''; });
+    }
+
+    // Actualiza TODOS los frames (3, 4, 5, 6 y 7) al cambiar "arch"
+    function previewAll(nombreTif) {
+      if (!nombreTif) return;
+      previewArch(nombreTif);
+      var base = nombreTif.replace(/\.[^.]+$/, '');
+      setFrame4Model(base);
+      loadTextTo('f5_txt', '/static/temp/' + base + '1.txt');
+      loadTextTo('f6_txt', '/static/temp/' + base + '2.txt');
+      loadTextTo('f7_txt', '/static/temp/' + base + '3.txt');
+    }
+
+    // Envía a /procesar_l con arch="__ALL__" y valores actuales de modelo/ppr/pcl/qplb
+    function procesarTodos() {
+      var modelo  = document.querySelector('select[name="modelo"]');
+      var entrena = document.querySelector('select[name="entrena"]');
+      var ppr     = document.querySelector('input[name="ppr"]');
+      var pcl     = document.querySelector('input[name="pcl"]');
+      var qplb    = document.querySelector('input[name="qplb"]');
+
+      var form = document.createElement('form');
+      form.method = 'post';
+      form.action = '/procesar_l';
+
+      function add(name, val) {
+        var i = document.createElement('input');
+        i.type = 'hidden';
+        i.name = name;
+        i.value = val;
+        form.appendChild(i);
+      }
+      add('modelo',  modelo ? (modelo.value || '') : '');
+      add('entrena', entrena ? (entrena.value || '') : '');
+      add('arch', '__ALL__');
+      if (ppr && ppr.checked) add('ppr', '1');
+      if (pcl && pcl.checked) add('pcl', '1');
+      add('qplb', qplb ? (qplb.value || '3') : '3');
+
+      document.body.appendChild(form);
+      form.submit();
+    }
+
+    // Cargar preview de la opción actual al abrir (si existe)
+    window.addEventListener('load', function() {
+      var sel = document.querySelector('select[name="arch"]');
+      if (sel && sel.value) previewAll(sel.value);
+    });
+
+</script>
+
   </head>
 
   <body>

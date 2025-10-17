@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Lista de modelos</title>
+</head>
+<body>
+  <b>Elija modelos</b><br><br>
+
+  <input type="checkbox" id="chk_all" name="modelos_check" value="ALL" onclick="toggleAll(this)">
+  <label for="chk_all">Todos</label><br>
+
+  {% for id, nombre in MODELOS %}
+    <input type="checkbox" name="modelos_check" value="{{ id }}"
+      id="m_{{ loop.index }}"
+      {% if selected_models %}
+         {% if id in selected_models %}checked{% endif %}
+      {% else %}
+         {% if loop.first %}checked{% endif %}
+      {% endif %}>
+    <label for="m_{{ loop.index }}">{{ nombre }}</label><br>
+  {% endfor %}
+
+<script>
+function toggleAll(cb) {
+  var checks = document.querySelectorAll('input[name="modelos_check"]');
+  for (var i=0;i<checks.length;i++){ checks[i].checked = cb.checked; }
+}
+</script>
+</body>
+</html>
+
+
+

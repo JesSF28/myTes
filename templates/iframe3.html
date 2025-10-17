@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Gráficos</title></head>
+<body bgcolor="#DDDDDD">
+<table border="0" width="100%">
+  <tr><td align="center"><b>Entropía por modelo</b></td></tr>
+  <tr><td align="center"><img src="{{ url_for('static', filename='result1/entropia.png') }}" width="95%"></td></tr>
+
+  {% if usar_ocr == '1' %}
+  <tr><td align="center"><b>Cantidad de caracteres (OCR)</b></td></tr>
+  <tr><td align="center"><img src="{{ url_for('static', filename='result1/caracteres.png') }}" width="95%"></td></tr>
+
+  <tr><td align="center"><b>Tiempo de procesamiento (ms)</b></td></tr>
+  <tr><td align="center"><img src="{{ url_for('static', filename='result1/tiempo.png') }}" width="95%"></td></tr>
+  {% endif %}
+
+  <!-- NUEVOS GRÁFICOS -->
+  <tr><td align="center"><b>Dice (texto vs. referencia)</b></td></tr>
+  <tr><td align="center"><img src="{{ url_for('static', filename='result1/dice.png') }}" width="95%"></td></tr>
+
+  <tr><td align="center"><b>IoU (texto vs. referencia)</b></td></tr>
+  <tr><td align="center"><img src="{{ url_for('static', filename='result1/iou.png') }}" width="95%"></td></tr>
+
+  <tr><td align="center"><b>Continuidad A.2 (px / componente)</b></td></tr>
+  <tr><td align="center"><img src="{{ url_for('static', filename='result1/cont_a2.png') }}" width="95%"></td></tr>
+
+  <tr><td align="center"><b>Consistencia SWT (cv)</b></td></tr>
+  <tr><td align="center"><img src="{{ url_for('static', filename='result1/swt_cv.png') }}" width="95%"></td></tr>
+
+  <!-- NUEVO: Evaluación Integrada -->
+  <tr><td align="center"><b>Evaluacion Integrada Modelos</b></td></tr>
+  <tr><td align="center"><img src="{{ url_for('static', filename='result1/integrado.png') }}" width="95%"></td></tr>
+</table>
+</body>
+</html>

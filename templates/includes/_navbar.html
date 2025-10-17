@@ -1,13 +1,25 @@
-
 <!-- Navigation -->
-<nav class="navbar navbar-expand-lg navbar-light bg-light fixed-top">
+<nav class="navbar navbar-expand-lg navbar-light bg-light fixed-top" style="z-index:1030;">
   <div class="container">
-    <a class="navbar-brand" href="/">{{app_data['project_name']}}</a>
-    <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarResponsive" aria-controls="navbarResponsive" aria-expanded="false" aria-label="Toggle navigation">
+    <a class="navbar-brand" href="/"
+       style="background:#bfbfbf; padding:4px 8px; border-radius:4px; display:inline-block;">
+      {% set raw = app_data['project_name']|default('', true) %}
+      {% set parts = raw.split(':', 1) %}
+      <span style="font-weight:700;">{{ parts[0]|trim }}</span>
+      {% if parts|length > 1 %}
+        <span style="margin:0 4px;">:</span>
+        <span style="color:#6c757d; font-size:70%;">{{ parts[1]|trim }}</span>
+      {% endif %}
+    </a>
+
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarResponsive"
+            aria-controls="navbarResponsive" aria-expanded="false" aria-label="Toggle navigation">
       <span class="navbar-toggler-icon"></span>
     </button>
+
     <div class="collapse navbar-collapse" id="navbarResponsive">
-      <ul class="navbar-nav ml-auto">
+      <!-- Opciones alineadas a la izquierda -->
+      <ul class="navbar-nav me-auto">
         <li class="nav-item active">
           <a class="nav-link" href="/">Inicio
             <span class="sr-only"></span>
@@ -22,15 +34,21 @@
         <li class="nav-item">
           <a class="nav-link" href="/documento">Documento</a>
         </li>
-        <li class="nav-item">
-          <a class="nav-link" href="/entrena">Entrena</a>
+        <!-- Services: hover (desktop) + click (móvil/desktop) -->
+        <li class="nav-item dropdown" style="position: relative;">
+          <a class="nav-link dropdown-toggle" href="#" id="servicesMenu" role="button"
+             data-bs-toggle="dropdown" aria-expanded="false">
+            Procesar
+          </a>
+          <ul class="dropdown-menu" aria-labelledby="servicesMenu">
+            <li><a class="dropdown-item" href="/proceso/procesar">1 Evalua Modelos</a></li>
+            <li><a class="dropdown-item" href="/proceso/prepara">2 Prepara</a></li>
+            <li><a class="dropdown-item" href="/proceso/entrenar">3 Entrena</a></li>
+            <li><a class="dropdown-item" href="/proceso/lote">4 Lote</a></li>
+            <li><a class="dropdown-item" href="/proceso/codigo_1">Prueba_Base</a></li>
+          </ul>
         </li>
-        <li class="nav-item">
-          <a class="nav-link" href="/codigo">Prueba_Imagen</a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link" href="/lote">Prueba_Lote</a>
-        </li>
+
         <li class="nav-item">
           <a class="nav-link" href="/referencia">Referencias</a>
         </li>
@@ -43,4 +61,78 @@
       </ul>
     </div>
   </div>
+
+  <!-- CSS mínimo: mostrar el submenú por hover en pantallas grandes -->
+  <style>
+    @media (min-width: 992px) { /* lg breakpoint Bootstrap */
+      .navbar .dropdown:hover > .dropdown-menu { display: block; }
+    }
+    .navbar .dropdown-menu .dropdown-item:hover { background: #f8f9fa; color: #0d6efd; }
+  </style>
 </nav>
+
+<!-- FRAME derecho superior (20% ancho), debajo de la fila de opciones; 2 columnas con scroll y botón abajo) -->
+<div style="
+  position: fixed;
+  top: 56px;
+  right: 0;
+  width: 20vw;
+  height: 22vh;
+  background: #f8f9fa;
+  border-left: 1px solid #ddd;
+  border-bottom: 1px solid #ddd;
+  padding: 8px;
+  z-index: 1040;
+  /* Fuente global del frame (aplica a columnas) */
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 9pt;
+">
+  <div style="display:flex; flex-direction:column; height:100%;">
+    <!-- Área de columnas -->
+    <div style="display:flex; gap:8px; flex:1; min-height:0;">
+      <!-- Columna 1: Entrena (TODOS los *.traineddata) -->
+      <div style="flex:1; min-width:0; display:flex; flex-direction:column;">
+        <div style="font-weight:700; margin-bottom:4px;">Entrena</div>
+        <div style="overflow-y:auto; flex:1;">
+          <ol style="margin:0; padding-left:18px; line-height:1.4;">
+            {% for f in navbar_data.tess_files %}
+              <li style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ f }}</li>
+            {% endfor %}
+          </ol>
+        </div>
+      </div>
+
+      <!-- Columna 2: Procesa Imagen (usa static/images) -->
+      <div style="flex:1; min-width:0; display:flex; flex-direction:column;">
+        <div style="font-weight:700; margin-bottom:4px;">Procesa Imagen</div>
+        <div style="overflow-y:auto; flex:1;">
+          <ol style="margin:0; padding-left:18px; line-height:1.4;">
+            {% for item in navbar_data.proc_counts %}
+              <li style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ item }}</li>
+            {% endfor %}
+          </ol>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pie con botón en ubicación estática inferior del frame -->
+    <div style="margin-top:8px; text-align:right;">
+      <form method="post" action="/actualiza_proceso" style="display:inline;">
+        <button type="submit" class="btn btn-sm btn-outline-danger"
+                style="font-family:'Times New Roman', Times, serif; font-size:9pt;">
+          Actualiza proceso
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+
+
+
+
+
+
+
+
+

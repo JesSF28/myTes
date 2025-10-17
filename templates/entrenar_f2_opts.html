@@ -1,0 +1,70 @@
+<html>
+<body bgcolor="#F2F2F2">
+<script>
+  function leerVarsDeF1() {
+    try {
+      var f1 = parent && parent.parent && parent.parent.frames['f1'] ? parent.parent.frames['f1'].document : null;
+      var v0 = f1 ? (f1.getElementById('var0')  ? f1.getElementById('var0').value  : '') : '';
+      var v1 = f1 ? (f1.getElementById('var1')  ? f1.getElementById('var1').value  : '') : '';
+      var v2 = f1 ? (f1.getElementById('var2')  ? f1.getElementById('var2').value  : '') : '';
+      var it = f1 ? (f1.getElementById('itera') ? f1.getElementById('itera').value : '') : ''; // NUEVO
+      return {var_0: v0, var_1: v1, var_2: v2, itera: it};  // NUEVO
+    } catch(e) { return {var_0:'', var_1:'', var_2:'', itera:''}; }  // NUEVO
+  }
+
+  function ejecutarSeleccion() {
+    var vars = leerVarsDeF1();
+    var execWin = parent.frames['f2_exec'];
+    if (!execWin) return;
+
+    var form = execWin.document.getElementById('execForm');
+    if (!form) return;
+
+    // Limpia contenedor de steps y vuelve a inyectar seleccionados
+    var cont = execWin.document.getElementById('stepsContainer');
+    if (cont) cont.innerHTML = '';
+
+    // Setear variables ocultas en el form de ejecución
+    if (form.var_0)  form.var_0.value  = vars.var_0 || '';
+    if (form.var_1)  form.var_1.value  = vars.var_1 || '';
+    if (form.var_2)  form.var_2.value  = vars.var_2 || '6';
+    if (form.itera)  form.itera.value  = vars.itera || '400'; // NUEVO
+
+    // Inyectar steps marcados como <input type="hidden" name="steps" ...>
+    var marcados = document.querySelectorAll('input[name=steps]:checked');
+    for (var i=0; i<marcados.length; i++){
+      var inp = execWin.document.createElement('input');
+      inp.type = 'hidden';
+      inp.name = 'steps';
+      inp.value = marcados[i].value;
+      cont.appendChild(inp);
+    }
+
+    form.submit();
+  }
+
+  function seleccionarTodo(chk){
+    var c=document.getElementsByName('steps');
+    for(var i=0;i<c.length;i++){c[i].checked=chk.checked;}
+  }
+  function seleccionarEntrenamiento(chk){
+    var ids=['6','7','8','9','10','11','12','13'];
+    for(var i=0;i<ids.length;i++){
+      var el=document.querySelector('input[name=steps][value='+ids[i]+']');
+      if(el){el.checked=chk.checked;}
+    }
+  }
+</script>
+
+<p>
+  <input type="checkbox" onclick="seleccionarTodo(this)"> <nobr>Seleccionar/Deseleccionar todo</nobr>
+</p>
+<p>
+  <input type="checkbox" onclick="seleccionarEntrenamiento(this)"> <nobr>Seleccionar/Deseleccionar entrenamiento (6–13)</nobr>
+</p>
+
+{% for k,v in labels.items() %}
+  <label><nobr><input type="checkbox" name="steps" value="{{k}}" checked> [{{k}}] {{v}}</nobr></label><br>
+{% endfor %}
+</body>
+</html>

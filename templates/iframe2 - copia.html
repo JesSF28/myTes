@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Resultados</title></head>
+<body bgcolor="#DDDDDD">
+
+{% if resultados %}
+
+  {% if usar_ocr == '0' %}
+    <!-- Sin OCR: 3 columnas útiles + N° y Modelo -->
+    <table border="1" cellspacing="0" cellpadding="4" width="100%">
+      <tr>
+        <th>N°</th>
+        <th>Modelo</th>
+        <th>Imagen</th>
+        <th>Texto OCR</th>
+        <th>Métrica</th>
+      </tr>
+      {% for r in resultados %}
+        <tr valign="top">
+          <td width="4%">{{ loop.index0 }}</td>
+          <td width="17%">
+            {% if r.modelo == 'Original' %}Original
+            {% else %}
+              {% if label_map and label_map.get(r.modelo) %}{{ label_map.get(r.modelo) }}{% else %}{{ r.modelo }}{% endif %}
+            {% endif %}
+          </td>
+          <td width="14%">
+            {% if r.preview %}
+              <img src="{{ url_for('static', filename='resultados/' ~ r.preview) }}" width="100%">
+            {% elif r.imagen %}
+              <img src="{{ url_for('static', filename='resultados/' ~ r.imagen) }}" width="100%">
+            {% else %}
+              (Sin imagen generada)
+            {% endif %}
+          </td>
+          <td width="30%"><pre style="white-space: pre-wrap; margin:0;"></pre></td>
+          <td width="35%">
+            {% if r.metricas and r.metricas.get('Entropía media') is not none %}
+              <div><b>Entropía media:</b> {{ r.metricas.get('Entropía media') }}</div>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </table>
+
+  {% else %}
+    <!-- Con OCR: columnas completas; 'Texto corregido' solo si post_text -->
+    <table border="1" cellspacing="0" cellpadding="4" width="100%">
+      <tr>
+        <th>N°</th>
+        <th>Modelo</th>
+        <th>Imagen</th>
+        <th>Texto OCR</th>
+        <th>Métrica</th>
+        {% if post_text %}
+          <th>Texto corregido</th>
+        {% endif %}
+        <th>Palabras clave</th>
+      </tr>
+      {% for r in resultados %}
+        <tr valign="top">
+          <td width="4%">{{ loop.index0 }}</td>
+          <td width="12%">
+            {% if r.modelo == 'Original' %}Original
+            {% else %}
+              {% if label_map and label_map.get(r.modelo) %}{{ label_map.get(r.modelo) }}{% else %}{{ r.modelo }}{% endif %}
+            {% endif %}
+          </td>
+          <td width="14%">
+            {% if r.preview %}
+              <img src="{{ url_for('static', filename='resultados/' ~ r.preview) }}" width="100%">
+            {% elif r.imagen %}
+              <img src="{{ url_for('static', filename='resultados/' ~ r.imagen) }}" width="100%">
+            {% else %}
+              (Sin imagen generada)
+            {% endif %}
+          </td>
+          <td width="25%"><pre style="white-space: pre-wrap; margin:0;">{{ r.ocr }}</pre></td>
+          <td width="15%">
+            {% if r.metricas %}
+              {% for k, v in r.metricas.items() %}
+                <div><b>{{ k }}:</b> {{ v }}</div>
+              {% endfor %}
+            {% endif %}
+          </td>
+          {% if post_text %}
+            <td width="15%"><pre style="white-space: pre-wrap; margin:0;">{{ r.correccion }}</pre></td>
+          {% endif %}
+          <td width="15%"><pre style="white-space: pre-wrap; margin:0;">{{ r.keyword }}</pre></td>
+        </tr>
+      {% endfor %}
+    </table>
+  {% endif %}
+
+{% endif %}
+
+</body>
+</html>
+
+
+
+
+
+
+
+

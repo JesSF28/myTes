@@ -1,153 +1,104 @@
-# TESIS: Doctorado Jesús Martín Silva Fernández
-# Mayo 2025
-import os
-import csv
-import cv2
-import math
+# car_roto.py
+# Entrada:  img_gray (np.ndarray, HxW, uint8)
+# Salida:   np.ndarray RGB (HxWx3, uint8) — imagen lista para PNG
+
+from typing import Tuple
 import numpy as np
-import random
-import matplotlib.pyplot as plt
+import cv2
 
-from scipy.ndimage import laplace
-from scipy.ndimage import gaussian_filter
-from scipy.spatial.distance import cdist
-from scipy.ndimage import binary_fill_holes
-from PIL import Image
+def _ensure_gray_u8(img_gray: np.ndarray) -> np.ndarray:
+    if img_gray is None:
+        raise ValueError("img_gray es None.")
+    arr = np.asarray(img_gray)
+    if arr.ndim == 3:
+        # Si llega RGB/BGR, convertir a gris para respetar la firma pedida
+        if arr.shape[2] == 3:
+            arr = cv2.cvtColor(arr.astype(np.uint8), cv2.COLOR_RGB2GRAY)
+        else:
+            raise ValueError("img_gray tiene 3 canales pero no es RGB/BGR de 3 canales.")
+    elif arr.ndim != 2:
+        raise ValueError("img_gray debe ser 2D (HxW).")
+    if arr.dtype != np.uint8:
+        arr = arr.astype(np.uint8)
+    return arr
 
-def calculate_gvf(image, mu, gvf_iterations, kappa_1 = 0):
-	fmin = np.min(image)
-	fmax = np.max(image)
-	image_normalized = (image - fmin) / (fmax - fmin)
-	dy, dx = np.gradient(image_normalized.astype(float))
-	u = dx.copy()
-	v = dy.copy()
-	norm_square = dx ** 2 + dy ** 2
-	magnitude = np.sqrt(norm_square) + 1e-8
-	
-	for i in range(gvf_iterations):
-		u_xx = laplace(u)
-		v_yy = laplace(v)
-		u = u + (mu * u_xx) - (norm_square * (u - dx)) + kappa_1 * dx / magnitude
-		v = v + (mu * v_yy) - (norm_square * (v - dy)) + kappa_1 * dy / magnitude
+def _gray_to_bgr(gray_u8: np.ndarray) -> np.ndarray:
+    return cv2.cvtColor(gray_u8, cv2.COLOR_GRAY2BGR)
 
-#	if os.path.exists('campo_fuerzas_gvf.csv'): os.remove('campo_fuerzas_gvf.csv')
-#	with open("campo_fuerzas_gvf.csv", mode="w", newline="") as file:
-#		writer = csv.writer(file)
-#		writer.writerow(["Fuerzas GVF U"])
-#		for i in range(height): writer.writerow([round(u[i, j], 3) for j in range(width)])
-#		writer.writerow(["Fuerzas GVF V"])
-#		for i in range(height): writer.writerow([round(v[i, j], 3) for j in range(width)])
-#		writer.writerow(["Magnitud GVF"])
-#		for i in range(height): writer.writerow([round(np.sqrt(u[i, j]**2+ v[i, j]**2), 3) for j in range(width)])
-	return [u, v]
+def _bgr_to_rgb(bgr: np.ndarray) -> np.ndarray:
+    return cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
 
-def apply_dilate(image_matrix, kernel_size=(3,3), iterations=1):
-	"""
-	Aplica la operación de dilatación a una imagen dada.
+def grayworld_white_balance(bgr: np.ndarray) -> np.ndarray:
+    eps = 1e-6
+    b, g, r = cv2.split(bgr.astype(np.float32))
+    mb, mg, mr = [ch.mean() + eps for ch in (b, g, r)]
+    mgray = (mb + mg + mr) / 3.0
+    kb, kg, kr = mgray / mb, mgray / mg, mgray / mr
+    b = np.clip(b * kb, 0, 255)
+    g = np.clip(g * kg, 0, 255)
+    r = np.clip(r * kr, 0, 255)
+    return cv2.merge([b, g, r]).astype(np.uint8)
 
-	:param image_matrix: Matriz de la imagen (en escala de grises o binaria).
-	:param kernel_size: Tamaño del kernel para la dilatación (por defecto 3x3).
-	:param iterations: Número de iteraciones de dilatación (por defecto 1).
-	:return: Imagen dilatada como matriz.
-	"""
-	kernel = np.ones(kernel_size, np.uint8)  # Se crea un kernel de unos
-	dilated_image = cv2.dilate(image_matrix, kernel, iterations=iterations)
-	return dilated_image
+def denoise_nlm(bgr: np.ndarray, h: float = 6.0) -> np.ndarray:
+    return cv2.fastNlMeansDenoisingColored(
+        bgr, None, h, hColor=h * 0.8, templateWindowSize=7, searchWindowSize=21
+    )
 
-def fill_concavities(binary_image, kernel_size=(5,5), iterations=2):
-	"""
-	Rellena concavidades en una imagen binaria utilizando morfología de cierre.
-	
-	:param image_path: Ruta de la imagen en escala de grises o binaria.
-	:param kernel_size: Tamaño del kernel para el cierre morfológico.
-	:param iterations: Número de iteraciones para mejorar el resultado.
-	:return: Imagen con concavidades rellenadas.
-	"""
-	kernel = np.ones(kernel_size, np.uint8)  # Crear un kernel
-	closed = cv2.morphologyEx(binary_image, cv2.MORPH_CLOSE, kernel, iterations=iterations)
+def clahe_on_l_in_lab(bgr: np.ndarray, clip_limit: float = 2.0, tile_grid: int = 8) -> np.ndarray:
+    lab = cv2.cvtColor(bgr, cv2.COLOR_BGR2LAB)
+    L, a, b = cv2.split(lab)
+    clahe = cv2.createCLAHE(clipLimit=clip_limit, tileGridSize=(tile_grid, tile_grid))
+    L2 = clahe.apply(L)
+    lab2 = cv2.merge([L2, a, b])
+    return cv2.cvtColor(lab2, cv2.COLOR_LAB2BGR)
 
-	return closed
-def process_matrix(u, v, kernel_size_1=(2,2), iterations_1=2, kernel_size_2=(2,2), iterations_2=3):
-	steps = []
+def unsharp_mask(bgr: np.ndarray, radius: float = 1.0, amount: float = 1.3) -> np.ndarray:
+    blurred = cv2.GaussianBlur(bgr, ksize=(0, 0), sigmaX=radius, sigmaY=radius)
+    sharp = cv2.addWeighted(bgr, 1 + amount, blurred, -amount, 0)
+    y = cv2.cvtColor(bgr, cv2.COLOR_BGR2YCrCb)[:, :, 0].astype(np.float32) / 255.0
+    gyx = cv2.Sobel(y, cv2.CV_32F, 1, 0, ksize=3)
+    gyy = cv2.Sobel(y, cv2.CV_32F, 0, 1, ksize=3)
+    mag = cv2.magnitude(gyx, gyy)
+    mag = np.clip(mag * 2.0, 0.0, 1.0)
+    mag = cv2.GaussianBlur(mag, (0, 0), 0.8)
+    mag3 = np.dstack([mag, mag, mag])
+    out = (bgr.astype(np.float32) * (1 - mag3) + sharp.astype(np.float32) * mag3).astype(np.uint8)
+    return out
 
-	# Magnitude GVF
-	result = np.sqrt(u**2+v**2)
-	steps.append(result)
+def auto_gamma_from_median(bgr: np.ndarray, strength: float = 0.25) -> np.ndarray:
+    y = cv2.cvtColor(bgr, cv2.COLOR_BGR2YCrCb)[:, :, 0]
+    med = np.median(y) / 255.0 + 1e-6
+    target = 0.55
+    delta = (target - med) * strength
+    gamma = float(np.clip(1.0 - delta, 0.5, 1.5))
+    inv = 1.0 / gamma
+    x = np.arange(256, dtype=np.float32) / 255.0
+    lut = np.clip((x ** inv) * 255.0 + 0.5, 0, 255).astype(np.uint8)
+    return cv2.LUT(bgr, lut)
 
-	# Rellenado GVF
-	result = fill_concavities(result, kernel_size_1, iterations_1)
-	steps.append(result)
+#def process_image_from_gray(
+def preproc2(
+    img_gray: np.ndarray,
+    denoise_strength: float = 6.0,
+    clahe_clip: float = 2.0,
+    clahe_tiles: int = 8,
+    sharp_radius: float = 1.0,
+    sharp_amount: float = 1.3,
+) -> np.ndarray:
+    """
+    Entrada: SOLO img_gray (HxW, uint8)
+    Salida:  RGB (HxWx3, uint8)
+    """
+    gray = _ensure_gray_u8(img_gray)
+    bgr = _gray_to_bgr(gray)
 
-	# Dilatacion GVF
-	result = apply_dilate(result, kernel_size_2, iterations_2)
-	steps.append(result)
-	
-	result = result * 255
-	_, binaria_result = cv2.threshold(result.astype(np.uint8), 100, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-	imagen_binaria_result = (binaria_result // 255).astype(np.uint8)
-	imagen_binaria_result = (imagen_binaria_result==0).astype(np.uint8)
+    bgr = grayworld_white_balance(bgr)
+    bgr = denoise_nlm(bgr, h=denoise_strength)
+    bgr = clahe_on_l_in_lab(bgr, clip_limit=clahe_clip, tile_grid=clahe_tiles)
+    bgr = unsharp_mask(bgr, radius=sharp_radius, amount=sharp_amount)
+    bgr = auto_gamma_from_median(bgr, strength=0.25)
 
-	return imagen_binaria_result, steps
+    return _bgr_to_rgb(bgr)
 
-def preproc2(image,fn,n,ruta):
-	fn=fn+n
-	# image = gaussian_filter(image, sigma=1)
-	height, width = image.shape
 
-	# Variables GVF-Snake
-	mu = 0.2                # Mu - densidad GVF
-	gvf_iterations = 1      # Iteraciones para suavizar GVF
-	kappa_1 = 0             # Coeficiente Balloon
-	snake_iterations = 200  # Iteraciones para adaptar snake
-	
-	#Funcion Binaria
-	_, binaria_otsu = cv2.threshold(image, 100, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-	imagen_binaria = (binaria_otsu // 255).astype(np.uint8)
-	imagen_binaria = imagen_binaria[::-1]            # matriz invertida
 
-	#Calculo GVF
-	gvf_u, gvf_v = calculate_gvf(imagen_binaria, mu, gvf_iterations,kappa_1)
-
-	result_matrix, steps = process_matrix(gvf_u, gvf_v, kernel_size_1=(2,1), iterations_1=1, kernel_size_2=(1,1), iterations_2=1)
-
-	result_matrix = np.bitwise_and(result_matrix,imagen_binaria)
-
-#	if os.path.exists('imagen_binaria.csv'): os.remove('imagen_binaria.csv')
-#	with open("imagen_binaria.csv", mode="w", newline="") as file:
-#		writer = csv.writer(file)
-#		for i in range(height): writer.writerow([round(imagen_binaria[i, j], 3) for j in range(width)])
-
-	# Mostrar la imagen original y el resultado del GVF
-	nu=0
-#	fig = plt.figure(figsize=(10, 5))
-	plt.figure(figsize=(10, 5))
-#	fig.canvas.manager.set_window_title("TESIS")
-#	plt.subplot(221)
-#	plt.imshow(image[::-1], cmap="gray")       # 1
-#	plt.axis([-nu, width+nu, -nu, height+nu])
-#	plt.title("Imagen Original 1")
-#	plt.subplot(222)
-#	plt.imshow(steps[2], cmap="gray")          # 2
-#	plt.axis([-nu, width+nu, -nu, height+nu])
-#	plt.title("Magnitud GVF 2")
-#	plt.subplot(223)
-#	plt.imshow(imagen_binaria, cmap="gray")    # 3
-#	plt.axis([-nu, width+nu, -nu, height+nu])
-
-#    fn1=os.path.join("static","hist_02.jpg")
-#    plt.gca().set_axis_off()
-
-#	plt.title("Imagen Binaria 3")
-#	plt.subplot(224)
-	if n=="2":
-		img=plt.imshow(imagen_binaria, cmap="gray")    # 3
-	else:
-		img=plt.imshow(result_matrix, cmap="gray")     # 4
-
-	plt.axis([-nu, width, -nu, height])
-	plt.gca().set_axis_off()
-	fn1=os.path.join(ruta,fn+".jpg")
-	plt.savefig(fn1, dpi=100, bbox_inches='tight', pad_inches=0)
-	plt.close()
-
-	return Image.open(fn1),fn1

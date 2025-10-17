@@ -1,0 +1,42 @@
+<html>
+<body bgcolor="#F2F2F2">
+<table border="0" cellspacing="4" cellpadding="2" width="100%">
+  <tr>
+    <td align="right" width="40%"><b>Imagen (.tiff/.tif):</b></td>
+    <td width="60%">
+      <input type="file" id="file_picker" accept=".tif,.tiff" onchange="
+        var p=this.value.split('\\').pop();
+        var base=p.replace(/\.tiff?$/i,'');
+        document.getElementById('var0').value=base;
+      ">
+      <input type="hidden" id="var0" name="var_0" value="{{ var_0 }}">
+    </td>
+  </tr>
+
+  <tr>
+    <td align="right"><b>Tipo (var_1):</b></td>
+    <td>
+      <input type="text" id="var1" name="var_1" value="{{ var_1 }}">
+    </td>
+  </tr>
+
+  <tr>
+    <td align="right"><b>PSM (var_2):</b></td>
+    <td>
+      <select id="var2" name="var_2">
+        {% for i in range(6,14) %}
+          <option value="{{ i }}" {% if (var_2 and (var_2|string)==(i|string)) or (not var_2 and i==6) %}selected{% endif %}>{{ i }}</option>
+        {% endfor %}
+      </select>
+    </td>
+  </tr>
+
+  <tr>
+    <td align="right"><b>Iteraciones:</b></td>
+    <td>
+      <input type="number" id="itera" name="itera" min="1" step="1" value="{{ itera or 400 }}">
+    </td>
+  </tr>
+</table>
+</body>
+</html>

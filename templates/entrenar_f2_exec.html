@@ -1,0 +1,46 @@
+<html>
+<body bgcolor="#F2F2F2">
+<form id="execForm" method="POST" action="/entrenar/f2/exec" target="_self">
+  <!-- Variables que vienen del Frame f1 -->
+  <input type="hidden" id="exec_var0" name="var_0" value="">
+  <input type="hidden" id="exec_var1" name="var_1" value="">
+  <input type="hidden" id="exec_var2" name="var_2" value="">
+  <input type="hidden" id="exec_itera" name="itera" value=""> <!-- NUEVO -->
+
+  <!-- Aquí f2_opts inyecta los steps seleccionados -->
+  <span id="stepsContainer"></span>
+
+  <!-- Botón: mantiene la llamada al método en f2_opts -->
+  <input type="button" value="Ejecutar" onclick="parent.frames['f2_opts'].ejecutarSeleccion()">
+</form>
+
+<script type="text/javascript">
+  // Helpers opcionales para uso desde f2_opts:
+  function setStepsHTML(html) {
+    var c = document.getElementById('stepsContainer');
+    if (c) c.innerHTML = html || '';
+  }
+  function getExecForm() {
+    return document.getElementById('execForm');
+  }
+
+  // Sincroniza desde f1 (por si se necesita precarga)
+  function syncFromF1() {
+    try {
+      var f1 = parent && parent.frames && parent.frames['f1'] ? parent.frames['f1'].document : null;
+      if (!f1) return;
+      var v0 = f1.getElementById('var0') ? f1.getElementById('var0').value : '';
+      var v1 = f1.getElementById('var1') ? f1.getElementById('var1').value : '';
+      var v2 = f1.getElementById('var2') ? f1.getElementById('var2').value : '';
+      var it = f1.getElementById('itera') ? f1.getElementById('itera').value : '';
+
+      document.getElementById('exec_var0').value  = v0 || '';
+      document.getElementById('exec_var1').value  = v1 || '';
+      document.getElementById('exec_var2').value  = v2 || '6';
+      document.getElementById('exec_itera').value = it || '400';
+    } catch (e) { /* silencioso */ }
+  }
+  window.addEventListener('load', syncFromF1);
+</script>
+</body>
+</html>

@@ -1,0 +1,123 @@
+{% extends 'layout.html' %}
+
+{% block body %}
+<h1>1 Evalua Modelos Formales - Caracter Roto</h1><hr>
+
+<form id="mainForm" method="post" enctype="multipart/form-data">
+  <!-- CONTROLES SUPERIORES (fuera de iframes) -->
+  <table border="0" width="100%">
+    <tr>
+      <!-- 1) Selección de imagen -->
+      <td width="25%">
+        <b>Imagen:</b><br>
+        <input type="file" name="imagen" accept=".png,.jpg,.jpeg,.tif,.tiff,.bmp">
+      </td>
+      <!-- 2) Procesar con OCR (Sí/No) -->
+      <td width="25%">
+        <b>Procesar con OCR:</b><br>
+        <label><input type="radio" name="usar_ocr" value="1" {% if usar_ocr!='0' %}checked{% endif %}> Sí</label>
+        <label><input type="radio" name="usar_ocr" value="0" {% if usar_ocr=='0' %}checked{% endif %}> No</label>
+      </td>
+      <!-- 3) Combo de .traineddata -->
+      <td width="25%">
+        <b>Modelo (.traineddata):</b><br>
+        <select name="traineddata">
+          {% for f in traineddata_files %}
+            <option value="{{ f }}" {% if f==selected_trained %}selected{% endif %}>{{ f }}</option>
+          {% endfor %}
+        </select>
+      </td>
+      <!-- 4) Tipo de imagen + Botón Reiniciar en la misma línea -->
+      <td width="25%">
+        <b>Tipo de imagen:</b><br>
+        <div>
+          <select name="out_format" style="vertical-align: middle;">
+            <option value=".tiff" {% if out_format|lower in ['.tiff', '.tif'] %}selected{% endif %}>.tiff</option>
+            <option value=".png"  {% if out_format|lower=='.png' %}selected{% endif %}>.png</option>
+            <option value=".jpg"  {% if out_format|lower in ['.jpg', '.jpeg'] %}selected{% endif %}>.jpg</option>
+            <option value=".bmp"  {% if out_format|lower=='.bmp' %}selected{% endif %}>.bmp</option>
+          </select>
+          <!-- Botón Reiniciar (misma línea) -->
+          <button type="submit" name="reiniciar" value="1" style="margin-left:8px; vertical-align: middle;">Reiniciar</button>
+        </div>
+      </td>
+    </tr>
+  </table>
+
+  <!-- Ocultos: se rellenan con la selección de iframe1 -->
+  <input type="hidden" name="models_csv" id="models_csv" value="">
+  <input type="hidden" name="post_text" id="post_text" value="">
+  <input type="hidden" name="post_keywords" id="post_keywords" value="">
+  <input type="hidden" name="num_keywords" id="num_keywords" value="3">
+
+  <!-- FILA SUPERIOR: iframe1 (opciones) e iframe3 (gráficos) -->
+  <table border="0" width="100%">
+    <tr>
+      <td width="50%" valign="top">
+        <b>Modelos segmentación</b><br>
+        <iframe src="{{ url_for('iframe1') }}" id="iframe1" width="100%" height="245" frameborder="0"></iframe>
+      </td>
+      <td width="50%" valign="top">
+        <b>Gráficos de métricas</b><br>
+        {% if resultados_exist %}
+          <iframe src="{{ url_for('iframe3') }}" width="100%" height="245" frameborder="0"></iframe>
+        {% else %}
+          <div></div>
+        {% endif %}
+      </td>
+    </tr>
+
+    <!-- BOTÓN PROCESAR: debajo de iframe1, centrado respecto a iframe1 -->
+    <tr>
+      <td width="50%" align="center">
+        <button type="button" onclick="solicitarYEnviar()">Procesar</button>
+      </td>
+      <td width="50%"></td>
+    </tr>
+
+    <!-- FILA INFERIOR: iframe2 (resultados) -->
+    <tr>
+      <td colspan="2" valign="top">
+        <b>Resultados</b><br>
+        {% if resultados_exist %}
+          <iframe src="{{ url_for('iframe2') }}" width="100%" height="546" frameborder="0"></iframe>
+        {% else %}
+          <div></div>
+        {% endif %}
+      </td>
+    </tr>
+  </table>
+</form>
+
+<script>
+  // 1) Pide al iframe1 que envíe la selección de modelos y post-proceso
+  function solicitarYEnviar() {
+    var ifr = document.getElementById('iframe1');
+    if (ifr && ifr.contentWindow) {
+      ifr.contentWindow.postMessage({ type: 'requestSelection' }, '*');
+    } else {
+      alert('No se encontró iframe1.');
+    }
+  }
+
+  // 2) Recibe la selección desde iframe1 y envía el formulario
+  window.addEventListener('message', function(e){
+    var d = e.data || {};
+    if (d.type === 'modelsSelection') {
+      var form = document.getElementById('mainForm');
+      if (!form) {
+        alert('Formulario principal no encontrado.');
+        return;
+      }
+      // Pasar valores seleccionados a inputs ocultos
+      document.getElementById('models_csv').value    = (d.models || []).join(',');
+      document.getElementById('post_text').value     = d.post_text ? '1' : '';
+      document.getElementById('post_keywords').value = d.post_keywords ? '1' : '';
+      document.getElementById('num_keywords').value  = d.num_keywords || '3';
+      // Enviar formulario principal
+      form.submit();
+    }
+  }, false);
+</script>
+
+{% endblock %}

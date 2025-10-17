@@ -1,0 +1,116 @@
+      .container {
+          display: flex;
+          align-items: center; /* Alinea verticalmente los elementos */
+      }
+     .image {
+          width: 300px;
+          height: 220px;
+          margin-right: 20px;
+          border: 2px solid black; 
+          border-radius: 10px;
+          overflow-y: scroll; 
+      }
+      .image2 {
+          width: 240px;
+          height: 190px;
+          margin-right: 20px;
+          border: 2px solid black; 
+          border-radius: 10px;
+      }
+      .image-text{
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          transform: translate (-50%, -50%);
+          z-index: 1;
+          color: white;
+          font-size: 20px;
+          font-weight: bold;
+          margin: 0 auto;
+      }
+      .text {
+          width: 300px;
+          height: 220px;
+          font-size: 12px;
+          margin-right: 20px;
+          border: 2px solid black; 
+          border-radius: 10px;
+          font-family: Arial, sans-serif;
+          overflow-x: hidden; 
+          overflow-y: scroll; 
+      }
+      .columnas {
+          display: flex;
+          justify-content: space-between; /* Divide el espacio entre las columnas */
+      }
+      .columna {
+          width: 48%; /* Ajusta el ancho de cada columna */
+          margin-right: 1%; /* Espacio entre las columnas */
+        /*  opcionalmente, puedes agregar más estilo a cada columna, como padding, etc. */
+      }
+      .este {
+        height: 20em;
+        line-height: 1em;
+        overflow-x: scroll;
+        overflow-y: scroll;
+        width: 100%;
+        border: 1px solid;
+      }
+
+      body {
+      margin: 0;
+      display: grid;
+      height: 100vh;
+      }
+ 
+    .col1 {
+      display: grid;
+      grid-template-rows: 20% 50% 30%; /* frames 1,2,3 */
+      border-right: 2px solid #ccc;
+      padding: 0;
+      overflow: hidden;
+    }
+    .col2 {
+      display: grid;
+      grid-template-rows: 40% 40% 20%; /* frame 4,5,6 */
+      padding: 0;
+      overflow: hidden;
+    }
+    .frame {
+      border-bottom: 1px solid #ddd;
+      overflow: auto;
+      padding: 5px;
+      position: relative;
+    }
+    .frame h3 {
+      margin: 0;
+      padding: 6px;
+      background: #f0f0f0;
+      border-bottom: 1px solid #ccc;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .sticky-btn {
+      position: sticky;
+      bottom: 0;
+      background: #fff;
+      border-top: 1px solid #ccc;
+      padding: 5px;
+      text-align: center;
+    }
+    pre {
+      background: #111;
+      color: #0f0;
+      padding: 8px;
+      height: calc(100% - 40px);
+      overflow: auto;
+    }
+    img {
+      max-width: 100%;
+      max-height: calc(100% - 40px);
+      display: block;
+      margin: auto;
+    }
+
+     

@@ -1,0 +1,86 @@
+{% extends 'layout.html' %}
+
+{% block body %}
+
+  <div class="col1">
+    <!-- Frame 1 -->
+    <div class="frame">
+      <h3>Principal</h3>
+      <form method="POST">
+        <label>var_0 (Imagen .tif): </label>
+        <input type="text" name="var_0" value="{{ var_0 if var_0 else '' }}"><br>
+
+        <label>var_1 (Fuente: Arial...):</label>
+        <input type="text" name="var_1" value="{{ var_1 if var_1 else '' }}"><br>
+
+        <input type="checkbox" onclick="toggleAll(this)"> Seleccionar/Deseleccionar todo<br>
+        <input type="checkbox" onclick="toggleTrain(this)"> Seleccionar/Deseleccionar entrenamiento (6-13)<br>
+    </div>
+
+    <!-- Frame 2 -->
+    <div class="frame">
+      <h3>Opciones</h3>
+      {% for k,v in labels.items() %}
+         <input type="checkbox" name="steps" value="{{k}}" {% if k == '8' %} {% else %} checked {% endif %}> [{{k}}] {{v}} <br>
+      {% endfor %}
+
+      <div class="sticky-btn">
+        <button type="submit">Ejecutar</button>
+      </div>
+      </form>
+    </div>
+
+    <!-- Frame 3 -->
+    <div class="frame">
+      <h3>Mensajes CMD</h3>
+      <pre>
+      {% for line in output %}
+      {{line}}
+      {% endfor %}
+      </pre>
+    </div>
+  </div>
+
+  <div class="col2">
+    <!-- Frame 4 -->
+    <div class="frame">
+      <h3>Resultado (t_resultado.txt)</h3>
+      <pre>
+      {% if final_result %}
+        {% for line in final_result %}
+        {{line}}
+        {% endfor %}
+      {% else %}
+        (Sin resultado aún)
+      {% endif %}
+      </pre>
+    </div>
+
+    <!-- Frame 5: Imagen TIFF completa -->
+
+    <div class="frame" style="flex: 4; min-height: 40%; position: relative;">
+        <h3>Imagen .tif</h3>
+        {% if image_file %}
+          <img src="{{ url_for('static',filename=image_file) }}" alt="Imagen TIFF" 
+          style="width:100%; height:100%; object-fit:contain;">
+        {% else %}
+          <p>(No se encontró imagen para mostrar)</p>
+        {% endif %}
+      </div>
+
+    <!-- Frame 6 -->
+    <div class="frame">
+      <h3>Último mensaje entrenamiento</h3>
+      <pre>
+      {% if last_train_line %}
+        {{ last_train_line }}
+      {% else %}
+        (Sin entrenamiento ejecutado aún)
+      {% endif %}
+      </pre>
+    </div>
+  </div>
+  {% endblock %}
+
+
+

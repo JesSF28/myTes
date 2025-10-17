@@ -9,7 +9,9 @@ JMSF
 """
 filename=""
 pr=0
-from flask import Flask, render_template, request
+from flask import Flask, render_template, request, abort, redirect, url_for, send_file, jsonify
+#from flask import Flask, render_template, request, abort, redirect, url_for, send_file
+from pathlib import Path
 
 import os
 from werkzeug.utils  import secure_filename
@@ -28,12 +30,58 @@ import prep_chan_vese_s_1 as prp4        # Algoritmo Preproceso 4
 import post_pnorv_1 as postp1            # Algoritmo Postproceso
 import palabr_clave as palc              # Algoritmo Palabras clave
 import estadistica as est                # Conteo estadistica
+import subprocess
+from procesar import procesar, iframe1, iframe1_opts, iframe2, iframe3
+
+from prep_lines_palmer_tsv import (
+    # Modelos / opciones
+    prepare_models,
+    # Handlers de flujo
+    handle_check_action, handle_split_action, handle_change_gt_action,
+    handle_finish_edit_action, handle_reprocess_action,
+    # Imagen -> PNG y utilidades
+    tif_to_png_bytes, exists_line_triplets_for_base,   # <--- usar verificación por L{base}_????
+)
+
+from entrenar import (
+    entrenar,
+    get_vars,
+    get_var2,
+    set_vars,
+    get_labels,
+    execute_selected,
+    get_logs,
+    get_final_result,
+    get_last_train_line,
+    stream_image_tif,
+    stream_image_png,
+    reset_for_new_image,
+    get_itera,          # <-- AÑADIR
+)
+
+import proceso_vol
+import sys, os, shutil
 
 DEVELOPMENT_ENV = True
 TESSDATA_DIR = os.path.join(os.getcwd(), "tessdata")
 tess_cfg = f'--tessdata-dir {"tessdata"} --oem 1 --psm 3 -l spa'
 
 app = Flask(__name__)
+app.secret_key = "secret_key_for_session"
+
+# ------------------- Carpetas bajo static/ -------------------
+STATIC_ROOT = "static"
+IMAGES_DIR  = str(Path(STATIC_ROOT) / "images")    # acumulados
+IMAGESP_DIR = str(Path(STATIC_ROOT) / "imagesp")   # imagen de trabajo (modelo u original)
+WORK_DIR    = str(Path(STATIC_ROOT) / "imagest")   # trabajo (líneas divididas)
+UPLOAD_DIR  = str(Path(STATIC_ROOT) / "uploads")   # imagen original subida (frame 3)
+MODELS_DIR  = str(Path(STATIC_ROOT) / "mejor")     # nombres de procedimientos en utils.py
+
+Path(IMAGES_DIR).mkdir(parents=True, exist_ok=True)
+Path(IMAGESP_DIR).mkdir(parents=True, exist_ok=True)
+Path(WORK_DIR).mkdir(parents=True, exist_ok=True)
+Path(UPLOAD_DIR).mkdir(parents=True, exist_ok=True)
+Path(MODELS_DIR).mkdir(parents=True, exist_ok=True)
 
 app_data = {
     "titulo": "Proceso Algorítmico de Recuperación Eficiente de Texto Histórico en Gestión Documental Digital",
@@ -45,7 +93,7 @@ app_data = {
     "presenta": "Presentación:",
     "autor": "Jesús Martín Silva Fernández",
     "html_title": "TESIS: Jesús Martín Silva Fernández",
-    "project_name": "TESIS",
+    "project_name": "TESIS: J Silva F",
     "keywords": "flask, webapp, template, basic",
 }
 
@@ -56,6 +104,443 @@ def get_traineddata_files():
 @app.route("/")
 def index():
     return render_template("index.html", app_data=app_data)
+
+# ------- Proceso en lote -------
+@app.route("/proceso/lote", methods=["GET"])
+def lote():
+    ctx = proceso_vol.estado_inicial()
+    return render_template("lote.html", app_data=app_data, **ctx)
+
+#@app.route("/", methods=["GET"])
+#def index():
+#    ctx = proceso_vol.estado_inicial()
+#    return render_template("index.html", **ctx)
+
+@app.route("/descargar", methods=["POST"])
+def descargar():
+    img = (request.form.get("img") or "").strip()
+    url = (request.form.get("url") or "").strip()
+    pg1 = request.form.get("pg1")
+    pg2 = request.form.get("pg2")
+    try:
+        proceso_vol.run_descargar_y_dividir(img, url, pg1, pg2)
+        ctx = proceso_vol.estado_inicial(
+            mensaje="Descarga y división completadas.",
+            show_descargas_box=True
+        )
+    except Exception as e:
+        ctx = proceso_vol.estado_inicial(mensaje=f"Error en descarga/dividir: {e}", show_descargas_box=True)
+    return render_template("lote.html", app_data=app_data, **ctx)
+
+# -- RENOMBRADO --
+@app.route("/procesar_l", methods=["POST"])
+def procesar_l():
+    modelo  = request.form.get("modelo") or ""
+    entrena = request.form.get("entrena") or ""
+    arch    = request.form.get("arch") or ""
+    ppr  = bool(request.form.get("ppr"))
+    pcl  = bool(request.form.get("pcl"))
+    qplb = request.form.get("qplb") or "3"
+    try:
+        ctx = proceso_vol.flujo_procesar(modelo, entrena, arch, ppr, pcl, qplb)
+    except Exception as e:
+        ctx = proceso_vol.estado_inicial(mensaje=f"Error en procesamiento: {e}", show_descargas_box=True)
+    return render_template("lote.html", app_data=app_data, **ctx)
+
+@app.route("/eliminar_archivos", methods=["POST"])
+def eliminar_archivos():
+    try:
+        ctx = proceso_vol.flujo_eliminar()
+    except Exception as e:
+        ctx = proceso_vol.estado_inicial(mensaje=f"Error eliminando archivos: {e}", show_descargas_box=True)
+    return render_template("lote.html", app_data=app_data, **ctx)
+
+# ------- Fin Proceso en lote -------
+
+# ------- Prepara entrenamiento -------
+# ------- Endpoints para servir imágenes como PNG -------
+@app.route("/workimg/<path:tif_name>")
+def workimg(tif_name):
+    try:
+        buf = tif_to_png_bytes(WORK_DIR, tif_name)
+        return send_file(buf, mimetype="image/png")
+    except FileNotFoundError:
+        abort(404)
+    except Exception:
+        abort(500)
+
+@app.route("/origimg/<path:fname>")
+def origimg(fname):
+    try:
+        buf = tif_to_png_bytes(UPLOAD_DIR, fname)
+        return send_file(buf, mimetype="image/png")
+    except FileNotFoundError:
+        abort(404)
+    except Exception:
+        abort(500)
+
+@app.route("/imagesimg/<path:fname>")
+def imagesimg(fname):
+    try:
+        buf = tif_to_png_bytes(IMAGES_DIR, fname)
+        return send_file(buf, mimetype="image/png")
+    except FileNotFoundError:
+        abort(404)
+    except Exception:
+        abort(500)
+
+# ------------------ prepara entrena ------------------
+@app.route("/proceso/prepara", methods=["GET", "POST"])
+def p_entrena():
+    ui = {
+        "message": "",
+        "logs": "",
+        "psm_options": list(range(6, 14)),  # 6..13
+        "psm": 6,
+        "show_psm_stage": False,
+        "show_editor": False,
+        "gt_files": [],
+        "selected_gt": "",
+        "gt_text": "",
+        "selected_img": "",
+        "show_line_img": False,
+        "orig_name": "",
+        "page_base": "",
+    }
+
+    models = prepare_models(MODELS_DIR)
+    model_options = models["model_options"]
+    selected_model = models["selected_model"]
+
+    if request.method == "POST":
+        action = request.form.get("action", "")
+        selected_model = request.form.get("modelo", selected_model)
+
+        if action == "check":
+            result = handle_check_action(
+                file=request.files.get("infile"),
+                selected_model=selected_model,
+                model_options=model_options,
+                uploads_dir=UPLOAD_DIR,
+                images_dir=IMAGES_DIR,
+                imagesp_dir=IMAGESP_DIR,
+                work_dir=WORK_DIR
+            )
+            ui.update(result)
+
+        elif action == "split":
+            psm = int(request.form.get("psm", "6") or "6")
+            page_base = (request.form.get("page_base") or "").strip()
+            result = handle_split_action(
+                page_base=page_base,
+                psm=psm,
+                images_dir=IMAGES_DIR,
+                imagesp_dir=IMAGESP_DIR,
+                work_dir=WORK_DIR
+            )
+            ui.update(result)
+            ui["orig_name"] = (request.form.get("orig_name") or "").strip()
+            ui["page_base"] = page_base
+            ui["psm"] = psm
+
+        elif action == "reprocess":  # Reprocesar usando la ÚLTIMA imagesp/*.tif
+            psm = int(request.form.get("psm", "6") or "6")
+            result = handle_reprocess_action(
+                psm=psm,
+                imagesp_dir=IMAGESP_DIR,
+                work_dir=WORK_DIR
+            )
+            ui.update(result)
+            # actualizar base derivada desde el último imagesp
+            ui["page_base"] = result.get("derived_page_base", ui["page_base"])
+            ui["psm"] = psm
+
+        elif action == "change_gt":
+            page_base = (request.form.get("page_base") or "").strip()
+            prev_gt = (request.form.get("current_gt") or "").strip()
+            new_gt  = (request.form.get("gt_file") or "").strip()
+            prev_text = request.form.get("gt_text", "")
+            result = handle_change_gt_action(
+                page_base=page_base,
+                prev_gt=prev_gt,
+                new_gt=new_gt,
+                prev_text=prev_text,
+                work_dir=WORK_DIR
+            )
+            ui.update(result)
+            ui["orig_name"] = (request.form.get("orig_name") or "").strip()
+            ui["page_base"] = page_base
+
+        elif action == "finish_edit":
+            page_base = (request.form.get("page_base") or "").strip()
+            selected_gt = (request.form.get("current_gt") or "").strip()
+            raw_text = request.form.get("gt_text", "")
+            result = handle_finish_edit_action(
+                page_base=page_base,
+                selected_gt=selected_gt,
+                raw_text=raw_text,
+                work_dir=WORK_DIR,
+                images_dir=IMAGES_DIR
+            )
+            ui.update(result)
+            ui["orig_name"] = ""                # limpiar Frame 3
+            ui["page_base"] = page_base
+
+    # Mostrar botón "Reprocesar" si existen líneas (L{base}_????) completas en images/
+    show_reprocess_button = exists_line_triplets_for_base(IMAGES_DIR, ui["page_base"])
+
+    return render_template(
+        "p_entrena.html",
+        app_data=app_data,
+        model_options=model_options, selected_model=selected_model,
+        show_reprocess_button=show_reprocess_button,
+        **ui
+    )
+
+# ---- Lanzar jTessBoxEditor sin bloquear la UI ----
+# ---- Regenerar .box siguiendo reglas y lanzar jTessBoxEditor ----
+# ---- Crear / sobrescribir .box al pulsar "Edita" y lanzar jTessBoxEditor ----
+@app.route("/jtessboxeditor", methods=["POST"])
+def jtessboxeditor():
+    """
+    Reglas:
+    - Si existe {stem}.box:
+        * Nunca se elimina.
+        * regen_box == False -> NO regenerar; abrir jTessBoxEditor (el usuario puede sobrescribir al guardar).
+        * regen_box == True  -> regenerar con tesseract (sobrescribe) y luego abrir jTessBoxEditor.
+    - Si NO existe {stem}.box y se pulsa 'Edita...' -> generar con tesseract y luego abrir jTessBoxEditor.
+    - En ningún otro caso se regenera.
+    """
+    try:
+        data = request.get_json(force=True) or {}
+        selected_gt = (data.get("selected_gt") or "").strip()
+        regen_box   = bool(data.get("regen_box"))
+        psm_val     = int(str(data.get("psm") or "6")) if str(data.get("psm") or "").isdigit() else 6
+
+        if not selected_gt or not selected_gt.endswith(".gt.txt"):
+            return jsonify({"error": "Parámetro 'selected_gt' inválido."}), 400
+
+        images_dir = BASE_DIR / 'static' / 'images'
+        images_dir.mkdir(parents=True, exist_ok=True)
+
+        stem = selected_gt[:-7]  # quita ".gt.txt"
+        box_path = images_dir / f"{stem}.box"
+
+        # Localiza el TIFF asociado
+        tif_path = None
+        for ext in (".tif", ".tiff", ".TIF", ".TIFF"):
+            cand = images_dir / f"{stem}{ext}"
+            if cand.exists():
+                tif_path = cand
+                break
+
+        # --- Lógica de (no) regeneración del .box ---
+        if box_path.exists():
+            if regen_box and tif_path is not None:
+                subprocess.run(
+                    ["tesseract", str(tif_path), str(images_dir / stem), "--psm", str(psm_val), "lstmbox"],
+                    check=True
+                )
+        else:
+            if tif_path is not None:
+                subprocess.run(
+                    ["tesseract", str(tif_path), str(images_dir / stem), "--psm", str(psm_val), "lstmbox"],
+                    check=True
+                )
+            # Si no hay TIFF, no se puede generar; igual intentamos abrir el editor
+
+        # --- Localiza el JAR de jTessBoxEditor ---
+        # Prioridad: var de entorno -> carpeta del proyecto -> carpeta padre (tu ruta original ..\jTessBoxEditor\)
+        jar_candidates = []
+        env_jar = os.environ.get("JTESSBOXEDITOR_JAR")
+        if env_jar:
+            jar_candidates.append(Path(env_jar))
+
+        jar_candidates.extend([
+            BASE_DIR / "jTessBoxEditor" / "jTessBoxEditor.jar",
+            (BASE_DIR.parent / "jTessBoxEditor" / "jTessBoxEditor.jar")
+        ])
+
+        jar_path = None
+        for cand in jar_candidates:
+            if cand and Path(cand).exists():
+                jar_path = Path(cand)
+                break
+
+        if not jar_path:
+            return jsonify({
+                "error": "No se encontró jTessBoxEditor.jar.",
+                "buscado_en": [str(p) for p in jar_candidates],
+                "solucion": "Coloca el JAR en una de las rutas anteriores o define JTESSBOXEDITOR_JAR con la ruta absoluta."
+            }), 500
+
+        # --- Lanza el JAR de manera no bloqueante y robusta ---
+        if sys.platform.startswith("win"):
+            # 1) Si hay asociación de .jar -> abrir directamente
+            try:
+                os.startfile(str(jar_path))  # abre con la asociación del sistema
+                return ("", 204)
+            except OSError:
+                pass  # seguimos con java/javaw
+
+            # 2) Intentar con javaw (sin consola) o java del PATH
+            javaw = shutil.which("javaw") or shutil.which("java")
+            if not javaw:
+                return jsonify({
+                    "error": "No se encontró 'java' ni 'javaw' en PATH y no hay asociación .jar para abrir el editor.",
+                    "jar_path": str(jar_path),
+                    "solucion": "Instala Java y agrega 'java' al PATH o asocia .jar a Java. Alternativamente, define JTESSBOXEDITOR_JAR."
+                }), 500
+
+            DETACHED_PROCESS   = 0x00000008
+            CREATE_NEW_CONSOLE = 0x00000010
+            subprocess.Popen(
+                [javaw, "-jar", str(jar_path)],
+                cwd=str(jar_path.parent),
+                creationflags=DETACHED_PROCESS | CREATE_NEW_CONSOLE,
+                close_fds=True
+            )
+            return ("", 204)
+
+        else:
+            # Linux / macOS -> necesita java en PATH
+            java = shutil.which("java")
+            if not java:
+                return jsonify({
+                    "error": "No se encontró 'java' en PATH.",
+                    "jar_path": str(jar_path),
+                    "solucion": "Instala Java o agrega 'java' al PATH, o lanza manualmente: java -jar <jar_path>"
+                }), 500
+
+            subprocess.Popen(
+                [java, "-jar", str(jar_path)],
+                cwd=str(jar_path.parent),
+                close_fds=True
+            )
+            return ("", 204)
+
+    except subprocess.CalledProcessError as e:
+        return jsonify({"error": f"Fallo ejecutando tesseract (lstmbox): {e}"}), 500
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+# ------------------ Fin prepara entrenamiento ------------------
+
+# ---------------- Rutas del flujo de proceso - Evalua Modelos ----------------
+# Importante: endpoint="procesar" para coincidir con url_for('procesar') en el navbar
+@app.route("/proceso/procesar", methods=["GET", "POST"], endpoint="procesar")
+#@app.route("/procesar", methods=["GET", "POST"], endpoint="procesar")
+def proceso():
+    return procesar(app_data=app_data)
+
+@app.route("/iframe1", endpoint="iframe1")
+def ruta_iframe1():
+    return iframe1()
+
+@app.route("/iframe1_opts", endpoint="iframe1_opts")
+def ruta_iframe1_opts():
+    return iframe1_opts()
+
+@app.route("/iframe2", endpoint="iframe2")
+def ruta_iframe2():
+    return iframe2()
+
+@app.route("/iframe3", endpoint="iframe3")
+def ruta_iframe3():
+    return iframe3()
+# ---------------- Rutas del flujo de proceso ----------------
+
+# ------------------- Entrenamiento -------------------
+# Página principal: contenedor con 6 iframes
+
+@app.route("/proceso/entrenar", methods=["GET", "POST"], endpoint="entrenar")
+#@app.route("/entrenar", methods=["GET", "POST"], endpoint="entrenar")
+#def proceso():
+def entrena():
+    return entrenar(app_data=app_data)
+
+# Frame 1: Principal (ingreso de archivo .tif/.tiff y var_1)
+@app.route("/entrenar/f1", methods=["GET"])
+def f1_principal():
+    var_0, var_1 = get_vars()
+    var_2 = get_var2()
+    itera = get_itera()                     # <-- NUEVO
+    return render_template("entrenar_f1.html", var_0=var_0, var_1=var_1, var_2=var_2, itera=itera)
+
+# Frame 2: Contenedor (arriba opciones, abajo botón)
+@app.route("/entrenar/f2", methods=["GET"])
+def f2_contenedor():
+    return render_template("entrenar_f2.html")
+
+# Subframe de opciones (título fijo + checkboxes)
+@app.route("/entrenar/f2/opts", methods=["GET"])
+def f2_opciones_opts():
+    var_0, var_1 = get_vars()
+    labels = get_labels()
+    return render_template("entrenar_f2_opts.html", labels=labels, var_0=var_0, var_1=var_1)
+
+# Subframe del botón (Ejecutar / Otra imagen)
+@app.route("/entrenar/f2/exec", methods=["GET", "POST"])
+def f2_opciones_exec():
+    if request.method == "POST":
+        var_0 = request.form.get("var_0", "").strip()
+        var_1 = request.form.get("var_1", "").strip()
+        var_2 = request.form.get("var_2", "").strip() or "6"
+        itera = request.form.get("itera", "").strip() or "400"   # <-- NUEVO
+
+        set_vars(var_0, var_1, var_2, itera)                     # <-- PASAR itera
+        selected = request.form.getlist("steps")
+        execute_selected(selected, var_0, var_1, var_2, itera)   # <-- PASAR itera
+        return render_template("entrenar_f2_exec_done.html")
+    return render_template("entrenar_f2_exec.html")
+
+# Botón "Otra imagen": reinicia variables/estado y restaura UI inicial
+@app.route("/entrenar/reset", methods=["POST"])
+def reset():
+    reset_for_new_image()
+    # Devuelve una página que limpia f1, recarga paneles y vuelve a mostrar "Ejecutar"
+    return render_template("entrenar_reset_done.html")
+
+# Frame 3: Mensajes CMD
+@app.route("/entrenar/f3", methods=["GET"])
+def f3_mensajes():
+    logs = get_logs()
+    return render_template("entrenar_f3.html", logs=logs)
+
+# Frame 4: Resultado (t_resultado.txt) con título fijo
+@app.route("/entrenar/f4", methods=["GET"])
+def f4_resultado():
+    final_result = get_final_result()
+    return render_template("entrenar_f4.html", final_result=final_result)
+
+# Frame 5: Imagen (título fijo, TIFF 70% con fallback PNG)
+@app.route("/entrenar/f5", methods=["GET"])
+def f5_imagen():
+    var_0, _ = get_vars()
+    return render_template("entrenar_f5.html", var_0=var_0)
+
+# Streams de imagen para Frame 5
+@app.route("/entrenar/f5/tif", methods=["GET"])
+def f5_imagen_stream_tif():
+    var_0 = request.args.get("var_0", "").strip()
+    if not var_0:
+        abort(404)
+    return stream_image_tif(var_0)
+
+@app.route("/entrenar/f5/png", methods=["GET"])
+def f5_imagen_stream_png():
+    var_0 = request.args.get("var_0", "").strip()
+    if not var_0:
+        abort(404)
+    return stream_image_png(var_0)
+
+# Frame 6: Última línea de entrenamiento
+@app.route("/entrenar/f6", methods=["GET"])
+def f6_ultima_linea():
+    last_line = get_last_train_line()
+    return render_template("entrenar_f6.html", last_line=last_line)
+
+# ------------------- Fin Entrenamiento -------------------
 
 @app.route("/resumen")
 def about():
@@ -68,10 +553,12 @@ def presenta():
 
 @app.route("/documento")
 def service():
-    return render_template("jsf_doc_tesis_14_0.html", app_data=app_data)
+#    return render_template("jsf_doc_tesis_14_0.html", app_data=app_data)
+    return render_template("jsf_doc_tesis_15_1.html", app_data=app_data)
 
-@app.route("/codigo")
-def codigo():
+@app.route("/proceso/codigo_1")
+#@app.route("/codigo_1")
+def codigo_1():
     global filename
     global selected_model
     traineddata_files = get_traineddata_files()
@@ -85,13 +572,6 @@ def codigo():
         selected_model=selected_model,
     )
 
-@app.route("/entrena")
-def entrena():
-    return render_template("codigo3.html", app_data=app_data)
-
-@app.route("/lote")
-def lote():
-    return render_template("codigo4.html", app_data=app_data)
 
 @app.route("/recursos")
 def recursos():
@@ -303,6 +783,82 @@ def tiempo(t):                              # h=hora,m=minuto,s=segundo,l=milise
     else:
         tt = datetime.datetime.now().hour
     return tt
+
+# ----------------- Gestion de _navbar.html--------------------
+#
+BASE_DIR = Path(__file__).resolve().parent
+
+def collect_navbar_data():
+    r"""
+    Datos para el frame derecho superior:
+    - Columna 1 (Entrena): TODOS los archivos *.traineddata de tessdata/
+    - Columna 2 (Procesa Imagen): por cada archivo en static/uploads/ (nombre base),
+      contar en static/images/ los archivos L{nombre}_????.tif y mostrar "{nombre} --> {cantidad}"
+    """
+    # Columna 1: SOLO *.traineddata
+    tess_dir = BASE_DIR / 'tessdata'
+    tess_files = sorted([p.name for p in tess_dir.glob('*.traineddata')]) if tess_dir.exists() else []
+
+    # Columna 2: usar static/uploads como fuente de nombres, contar en static/images
+    uploads_dir = BASE_DIR / 'static' / 'uploads'
+    images_dir  = BASE_DIR / 'static' / 'images'
+    proc_counts = []
+    if uploads_dir.exists():
+        upload_files = sorted([p for p in uploads_dir.iterdir() if p.is_file()])
+        for up in upload_files:
+            base = up.stem  # {nombre_archivo}
+            count = 0
+            if images_dir.exists():
+                # Patrón: L{nombre_archivo}_????.tif
+#                count = len(list(images_dir.glob(f"L{base}_????.tif")))
+                count = len(list(images_dir.glob(f"L{base}_??.tif")))
+            proc_counts.append(f"{base} --> {count}")
+
+    return {"tess_files": tess_files, "proc_counts": proc_counts}
+
+@app.context_processor
+def inject_navbar_data():
+    # Inyecta datos del frame y app_data en todas las plantillas
+    return {"navbar_data": collect_navbar_data(), "app_data": app_data}
+
+def _clear_dir_files(dir_path: Path, preserve_names=None):
+    """Elimina solo archivos directos del directorio dado. No borra carpetas."""
+    if not dir_path.exists() or not dir_path.is_dir():
+        return
+    for p in dir_path.iterdir():
+        if p.is_file():
+            if preserve_names and p.name in preserve_names:
+                continue
+            try:
+                p.unlink(missing_ok=True)
+            except Exception:
+                pass
+
+@app.route("/actualiza_proceso", methods=["POST"])
+def actualiza_proceso():
+    r"""Elimina archivos en:
+        static/images/
+        static/imagest/
+        static/imagesp/
+        static/ground-truth/
+        static/output/
+        static/traineddata_parts/
+        (YA NO toca la carpeta tessdata/)
+    """
+    static_dir = BASE_DIR / 'static'
+    dirs_to_clear = [
+#        static_dir / 'images',
+        static_dir / 'imagest',
+        static_dir / 'imagesp',
+        static_dir / 'ground-truth',
+        static_dir / 'output',
+        static_dir / 'traineddata_parts',
+    ]
+    for d in dirs_to_clear:
+        _clear_dir_files(d)
+
+        next_url = request.referrer or url_for('index')
+    return redirect(next_url)
 
 if __name__ == "__main__":
     app.run(debug=DEVELOPMENT_ENV)

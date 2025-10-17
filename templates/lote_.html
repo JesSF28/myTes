@@ -1,0 +1,289 @@
+{% extends 'layout.html' %}
+
+{% block body %}
+
+<h1>Descarga y Procesa documento Historico</h1><hr>
+
+<!-- TABLA GENERAL: dos columnas 50/50 -->
+<table border="0" cellspacing="0" cellpadding="6" width="100%">
+  <tr>
+    <!-- COLUMNA 1 -->
+    <td width="50%" valign="top">
+      <table border="1" cellspacing="0" cellpadding="6" width="100%">
+        <!-- FRAME 1 (bg #F9F9F9) -->
+        <tr>
+          <td id="frame1" valign="top" bgcolor="#F9F9F9">
+            <table border="0" cellspacing="0" cellpadding="0" width="100%">
+              <tr>
+                <td width="70%" valign="top" align="left">
+                  <b>Descargar de BD Documental</b>
+                  <form method="post" action="/descargar">
+                    <table border="0" cellspacing="4" cellpadding="0" width="100%">
+                      <tr>
+                        <td valign="middle" width="28%"><label>Nombre imagen:</label></td>
+                        <td valign="middle" width="22%">
+                          <input type="text" name="img" size="4"
+                                 value="{% if procesado %}{{ request.form.get('img','') }}{% else %}{% endif %}">
+                        </td>
+                        <td valign="middle" width="18%"><label>Enlace BD:</label></td>
+                        <td valign="middle" width="32%">
+                          <input type="text" name="url" size="60"
+                                 value="{% if procesado %}{{ request.form.get('url','') }}{% else %}{% endif %}">
+                        </td>
+                      </tr>
+                    </table>
+                    <div>
+                      <label>Pag Inicio:</label>
+                      <input type="number" name="pg1" min="1" max="999" size="3"
+                             value="{% if procesado %}{{ request.form.get('pg1','') }}{% else %}{% endif %}">
+                      &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+                      <label>Pag Fin:</label>
+                      <input type="number" name="pg2" min="1" max="999" size="3"
+                             value="{% if procesado %}{{ request.form.get('pg2','') }}{% else %}{% endif %}">
+                      &nbsp;&nbsp;&nbsp;
+                      <input type="submit" value="Descargar">
+                    </div>
+                  </form>
+                  <div>{{ mensaje or '' }}</div>
+                </td>
+
+                <td width="30%" valign="top" align="left">
+                  <b>Descargas</b><br>
+                  <textarea id="descargas_box" cols="15" rows="5" readonly>{{ descargas_text or '(sin archivos)' }}</textarea>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+
+        <!-- FRAME 2 (bg #F0F0F0) -->
+        <tr>
+          <td id="frame2" valign="top" bgcolor="#F0F0F0">
+            <b>Seleccionar Archivo para Texto</b>
+            <form method="post" action="/procesar_l">
+              <table border="0" cellspacing="4" cellpadding="0" width="100%">
+                <tr>
+                  <td valign="top" width="50%">
+                    <div>
+                      <label>Modelo:&nbsp;</label>
+                      <select name="modelo">
+                        {% for m in modelos %}
+                          <option value="{{ m }}">{{ m }}</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                    <div>
+                      <label>Traineddata:&nbsp;</label>
+                      <select name="entrena">
+                        {% for e in entrenas %}
+                          <option value="{{ e }}">{{ e }}</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                    <div>
+                      <label>Seleccione imagen:&nbsp;</label>
+                      <select name="arch" onchange="previewAll(this.value)">
+                        {% for a in archivos_descarga %}
+                          <option value="{{ a }}" {% if a==seleccion_actual %}selected{% endif %}>{{ a }}</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                    <div>
+                      {% if procesado %}
+                        <input type="submit" name="otra" value="Otra Imagen">
+                      {% else %}
+                        <input type="submit" value="Procesar">
+                      {% endif %}
+                    </div>
+                  </td>
+
+                  <td valign="top" width="50%">
+                    <div>
+                      <label>
+                        <input type="checkbox" name="ppr" value="1"
+                          {% if procesado and request.form.get('ppr') %}checked{% endif %}>
+                        Post-proceso
+                      </label>
+                    </div>
+                    <div>
+                      <label>
+                        <input type="checkbox" name="pcl" value="1"
+                          {% if procesado and request.form.get('pcl') %}checked{% endif %}>
+                        Palabra-Clave
+                      </label>
+                      &nbsp;&nbsp;&nbsp;
+                      <label>Cantidad</label>
+                      <input type="number" name="qplb" min="1" max="99"
+                             value="{% if procesado %}{{ request.form.get('qplb','3') }}{% else %}3{% endif %}" size="2">
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </form>
+
+            <!-- Línea final: botones a la DERECHA en la misma fila -->
+            <table border="0" cellspacing="0" cellpadding="0" width="100%">
+              <tr>
+                <td valign="top" align="right">
+                  <table border="0" cellspacing="0" cellpadding="4">
+                    <tr>
+                      <td valign="top">
+                        <form method="post" action="/eliminar_archivos">
+                          <!-- Cambia solo la etiqueta -->
+                          <input type="submit" value="Reiniciar">
+                        </form>
+                      </td>
+                      <td valign="top">
+                        <input type="button" value="Procesar todos" onclick="procesarTodos()">
+                      </td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+            </table>
+
+          </td>
+        </tr>
+
+        <!-- FRAME 3 (bg #E8E8E8) -->
+        <tr>
+          <td id="frame3" valign="top" bgcolor="#E8E8E8">
+            <b>Imagen original</b>
+            {% if frame3_img_rel %}
+              <iframe id="f3_iframe" width="100%" frameborder="0" scrolling="auto"
+                srcdoc="<!DOCTYPE html><html><head><meta charset='utf-8'></head>
+                  <body bgcolor='#EEEEEE' leftmargin='0' topmargin='0' marginwidth='0' marginheight='0'>
+                    <table width='100%' cellspacing='0' cellpadding='0' border='0'>
+                      <tr><td align='center' valign='top'>
+                        <img src='{{ url_for('static', filename=frame3_img_rel) }}' width='100%'>
+                      </td></tr>
+                    </table>
+                  </body></html>">
+              </iframe>
+            {% else %}
+              <iframe id="f3_iframe" width="100%" frameborder="0" scrolling="auto" src="about:blank"></iframe>
+              <div>(Seleccione una imagen en el combo para visualizar aquí)</div>
+            {% endif %}
+          </td>
+        </tr>
+      </table>
+    </td>
+
+    <!-- COLUMNA 2 -->
+    <td width="50%" valign="top">
+      <table border="1" cellspacing="0" cellpadding="6" width="100%">
+        <!-- FRAME 4 (bg #E0E0E0) -->
+        <tr>
+          <td id="frame4" valign="top" bgcolor="#E0E0E0">
+            <b>Imagen procesada (modelo)</b>
+            {% if frame4_img_rel %}
+              <iframe id="f4_iframe" width="100%" frameborder="0" scrolling="auto"
+                srcdoc="<!DOCTYPE html><html><head><meta charset='utf-8'></head>
+                  <body bgcolor='#DDDDDD' leftmargin='0' topmargin='0' marginwidth='0' marginheight='0'>
+                    <table width='100%' cellspacing='0' cellpadding='0' border='0'>
+                      <tr><td align='center' valign='top'>
+                        <img src='{{ url_for('static', filename=frame4_img_rel) }}' width='100%'>
+                      </td></tr>
+                    </table>
+                  </body></html>">
+              </iframe>
+            {% else %}
+              <iframe id="f4_iframe" width="100%" frameborder="0" scrolling="auto" src="about:blank"></iframe>
+              <div>(Aún no hay imagen procesada)</div>
+            {% endif %}
+          </td>
+        </tr>
+
+        <!-- FRAME 5 (bg #D8D8D8) -->
+        <tr>
+          <td id="frame5" valign="top" bgcolor="#D8D8D8"><b>Texto OCR</b><br>
+            <textarea id="f5_txt" readonly cols="80">{{ frame5_txt or '' }}</textarea>
+          </td>
+        </tr>
+
+        <!-- FRAME 6 (bg #D0D0D0) -->
+        <tr>
+          <td id="frame6" valign="top" bgcolor="#D0D0D0"><b>Post-proceso</b><br>
+            <textarea id="f6_txt" readonly cols="80">{{ frame6_txt or '' }}</textarea>
+          </td>
+        </tr>
+
+        <!-- FRAME 7 (bg #C8C8C8) -->
+        <tr>
+          <td id="frame7" valign="top" bgcolor="#C8C8C8"><b>Palabra-Clave</b><br>
+            <textarea id="f7_txt" readonly cols="80">{{ frame7_txt or '' }}</textarea>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+
+<!-- ======= Autoajuste y reducción de tipografía (sin CSS externo) ======= -->
+<script type="text/javascript">
+(function() {
+  // Tamaño de fuente objetivo para todos los frames
+  var FONT_PX = 12; // reducir texto interfaces
+
+  function setFontSize(containerId) {
+    var c = document.getElementById(containerId);
+    if (!c) return;
+    // Aplica font-size reducido a todo dentro del frame
+    c.style.fontSize = FONT_PX + "px";
+    // Asegurar también en controles
+    var nodes = c.querySelectorAll("input, select, textarea, label, b, div, td, th, table, button");
+    for (var i = 0; i < nodes.length; i++) {
+      nodes[i].style.fontSize = FONT_PX + "px";
+    }
+  }
+
+  function setHeightToViewport(id, pad) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    var rect = el.getBoundingClientRect();
+    var top = rect.top;
+    var bottomPad = (typeof pad === "number" ? pad : 12);
+    var available = Math.max(100, Math.floor(window.innerHeight - top - bottomPad));
+    if (el.tagName === "IFRAME") {
+      el.setAttribute("height", available);
+      el.style.height = available + "px";
+    } else {
+      el.style.height = available + "px";
+    }
+  }
+
+  function resizeAll() {
+    // Alturas autoajustadas para iframes y textareas largos
+    setHeightToViewport("f3_iframe", 12);
+    setHeightToViewport("f4_iframe", 12);
+    setHeightToViewport("f5_txt",   12);
+    setHeightToViewport("f6_txt",   12);
+    setHeightToViewport("f7_txt",   12);
+  }
+
+  function applySmallFontsAll() {
+    setFontSize("frame1");
+    setFontSize("frame2");
+    setFontSize("frame3");
+    setFontSize("frame4");
+    setFontSize("frame5");
+    setFontSize("frame6");
+    setFontSize("frame7");
+  }
+
+  window.addEventListener("load", function() {
+    applySmallFontsAll();
+    resizeAll();
+    // reintentos por si cambia el layout tras render
+    setTimeout(function(){ applySmallFontsAll(); resizeAll(); }, 50);
+    setTimeout(function(){ applySmallFontsAll(); resizeAll(); }, 150);
+  });
+
+  window.addEventListener("resize", function() {
+    applySmallFontsAll();
+    resizeAll();
+  });
+})();
+</script>
+
+{% endblock %}

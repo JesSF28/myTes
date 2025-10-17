@@ -1,0 +1,28 @@
+<html>
+<body bgcolor="#F2F2F2">
+<p>Reiniciado.</p>
+<script>
+  // Limpiar f1 (selector de archivo y vars)
+  try {
+    var f1 = parent && parent.parent && parent.parent.frames['f1'] ? parent.parent.frames['f1'].document : null;
+    if (f1) {
+      var fp = f1.getElementById('file_picker'); if (fp) fp.value = "";
+      var v0 = f1.getElementById('var0'); if (v0) v0.value = "";
+      var v1 = f1.getElementById('var1'); if (v1) v1.value = "";
+    }
+  } catch(e){}
+
+  // Recargar opciones (para volver a checks por defecto)
+  try { if (parent && parent.parent && parent.parent.frames['f2']) parent.parent.frames['f2'].location.reload(); } catch(e){}
+
+  // Recargar salidas
+  try { if (parent && parent.parent && parent.parent.frames['f3']) parent.parent.frames['f3'].location.reload(); } catch(e){}
+  try { if (parent && parent.parent && parent.parent.frames['f4']) parent.parent.frames['f4'].location.reload(); } catch(e){}
+  try { if (parent && parent.parent && parent.parent.frames['f5']) parent.parent.frames['f5'].location.reload(); } catch(e){}
+  try { if (parent && parent.parent && parent.parent.frames['f6']) parent.parent.frames['f6'].location.reload(); } catch(e){}
+
+  // Volver a mostrar "Ejecutar" en el frame inferior
+  try { if (parent && parent.frames && parent.frames['f2_exec']) parent.frames['f2_exec'].location.href = '/entrenar/f2/exec'; } catch(e){}
+</script>
+</body>
+</html>

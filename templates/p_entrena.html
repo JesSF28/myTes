@@ -1,0 +1,226 @@
+{% extends 'layout.html' %}
+
+{% block body %}
+
+<h1>2 Prepara Entrenamiento - Líneas por página</h1>
+<hr>
+
+<!-- Selección de imagen + modelos -->
+<form method="post" enctype="multipart/form-data">
+  <table border="0" cellspacing="4" cellpadding="4">
+    <tr>
+      <td valign="top">
+        <label for="infile"><strong>Selección imagen (.tif/.tiff/.jpg/.jpeg/.bmp):</strong></label><br>
+        <input type="file" id="infile" name="infile" accept=".tif,.tiff,.jpg,.jpeg,.bmp" required>
+      </td>
+      <td valign="top">
+        <strong>Modelos:</strong><br>
+        {% if model_options and model_options|length > 0 %}
+          {% for m in model_options %}
+            <label><input type="radio" name="modelo" value="{{ m }}" {% if selected_model == m %}checked{% endif %}>{{ m }}</label><br>
+          {% endfor %}
+          <label><input type="radio" name="modelo" value="Ninguno" {% if selected_model == 'Ninguno' %}checked{% endif %}>Ninguno</label>
+        {% else %}
+          <label><input type="radio" name="modelo" value="Ninguno" checked>Ninguno</label>
+        {% endif %}
+      </td>
+    </tr>
+  </table>
+  <br>
+  <button type="submit" name="action" value="check">Continuar</button>
+</form>
+
+<hr>
+
+<table border="0" width="100%" cellspacing="8" cellpadding="8">
+  <tr>
+    <td width="60%" valign="top">
+      <!-- Frame 1 -->
+      <div style="background-color:#f2f2f2; height:20vh; overflow:auto; padding:8px;">
+        <h3>Modo segmentación página</h3>
+
+        {% if show_psm_stage %}
+          <!-- Dividir Líneas -->
+          <form method="post" onsubmit="uncheckRegenBoxSoon()">
+            <input type="hidden" name="page_base" value="{{ page_base or '' }}">
+            <input type="hidden" name="orig_name" value="{{ orig_name or '' }}">
+            <div>
+              <label for="psm">PSM:</label><br>
+              <select id="psm" name="psm">
+                {% for val in psm_options %}
+                  <option value="{{ val }}" {% if psm|string == val|string %}selected{% endif %}>{{ val }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <br>
+            <button type="submit" name="action" value="split">Dividir Lineas</button>
+          </form>
+        {% else %}
+          {% if message %}
+            <p><strong>{{ message }}</strong></p>
+          {% else %}
+            <p>Esperando selección de imagen y/o división de líneas…</p>
+          {% endif %}
+        {% endif %}
+
+        <!-- Botón Reprocesar (si hay líneas L{base}_???? en images/) -->
+        {% if show_reprocess_button %}
+          <hr>
+          <form method="post" onsubmit="uncheckRegenBoxSoon()">
+            <div>
+              <label for="psm_re">PSM:</label><br>
+              <select id="psm_re" name="psm">
+                {% for val in psm_options %}
+                  <option value="{{ val }}" {% if psm|string == val|string %}selected{% endif %}>{{ val }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <br>
+            <button type="submit" name="action" value="reprocess">Reprocesar</button>
+          </form>
+        {% endif %}
+
+        {% if logs %}
+          <hr>
+          <h4>Registro</h4>
+          <pre style="white-space: pre-wrap;">{{ logs }}</pre>
+        {% endif %}
+      </div>
+
+      <div style="height:1vh;"></div>
+
+      <!-- Frame 2 -->
+      <div style="background-color:#e0e0e0; height:50vh; overflow:auto; padding:8px;">
+        <h3>Edición Caracteres por linea - .gt.txt</h3>
+        {% if show_editor %}
+          <form id="editForm" method="post" onsubmit="uncheckRegenBoxSoon()">
+            <input type="hidden" id="action" name="action" value="">
+            <input type="hidden" name="page_base" value="{{ page_base or '' }}">
+            <input type="hidden" id="current_gt" name="current_gt" value="{{ selected_gt or '' }}">
+            <input type="hidden" name="orig_name" value="{{ orig_name or '' }}">
+
+            <div>
+              <label for="gt_file">Archivo .gt.txt:</label><br>
+              <select id="gt_file" name="gt_file" onchange="
+                (function(){
+                  document.getElementById('action').value='change_gt';
+                  document.getElementById('editForm').submit();
+                })();
+              ">
+                {% for fname in gt_files %}
+                  <option value="{{ fname }}" {% if selected_gt == fname %}selected{% endif %}>{{ fname }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            {% if show_line_img and selected_img %}
+              <br>
+              <div>
+                <img src="{{ url_for('workimg', tif_name=selected_img) }}" alt="línea .tif (completa)" width="100%">
+              </div>
+            {% endif %}
+
+            <br>
+            <div>
+              <label for="gt_text">Texto (máx 80 caracteres):</label><br>
+              <textarea id="gt_text" name="gt_text" rows="1" cols="80" maxlength="80">{{ gt_text or '' }}</textarea>
+            </div>
+            <br>
+
+            <!-- Caja: Regenera box (por defecto desmarcada y se desmarca tras eventos) -->
+            <div>
+              <input type="checkbox" id="regen_box" name="regen_box" value="1">
+              <label for="regen_box">Regenera box</label>
+            </div>
+
+            <table width="100%" border="0" cellspacing="0" cellpadding="0">
+              <tr>
+                <td align="left">
+                  <button type="button" id="btn_editabox" onclick="openJTessBoxEditor()">Edita box jTessBoxEditor</button>
+                </td>
+                <td align="right">
+                  <button type="submit" onclick="document.getElementById('action').value='finish_edit'">Fin de edicion</button>
+                </td>
+              </tr>
+            </table>
+          </form>
+
+          <script>
+            // Siempre por defecto desmarcada al cargar
+            (function(){
+              var cb = document.getElementById('regen_box');
+              if (cb) cb.checked = false;
+            })();
+
+            // Desmarcar tras cualquier submit/evento
+            function uncheckRegenBoxSoon(){
+              setTimeout(function(){
+                var cb = document.getElementById('regen_box');
+                if (cb) cb.checked = false;
+              }, 0);
+            }
+
+            // Obtiene PSM actual (usa el select visible si existe; default 6)
+            function getPSMValue(){
+              var el = document.getElementById('psm');
+              if (!el) el = document.getElementById('psm_re');
+              var v = el ? el.value : "6";
+              var n = parseInt(v, 10);
+              return isNaN(n) ? 6 : n;
+            }
+
+            async function openJTessBoxEditor(){
+              var btn = document.getElementById('btn_editabox');
+              var gtSel = document.getElementById('gt_file');
+              var cb = document.getElementById('regen_box');
+              var psm = getPSMValue();
+
+              var selected_gt = gtSel ? gtSel.value : "";
+              var regen = cb ? !!cb.checked : false;
+
+              if (btn) btn.disabled = true;
+              try {
+                await fetch("{{ url_for('jtessboxeditor') }}", {
+                  method: "POST",
+                  headers: {"Content-Type": "application/json"},
+                  body: JSON.stringify({
+                    regen_box: regen,
+                    selected_gt: selected_gt,
+                    psm: psm
+                  })
+                });
+              } catch(e) {
+                // (opcional) mostrar mensaje
+              } finally {
+                // Requisito: al terminar el evento, desmarcar
+                if (cb) cb.checked = false;
+                if (btn) btn.disabled = false;
+              }
+            }
+          </script>
+        {% else %}
+          <p>No hay .gt.txt en la carpeta de trabajo todavía.</p>
+        {% endif %}
+      </div>
+    </td>
+
+    <!-- Frame 3 (derecha) -->
+    <td width="40%" valign="top">
+      <div style="background-color:#d6d6d6; height:70vh; overflow:auto; padding:8px;">
+        <h3>Imagen original</h3>
+        {% if orig_name %}
+          <div>
+            <img src="{{ url_for('origimg', fname=orig_name) }}" alt="imagen original (completa)" width="100%">
+          </div>
+        {% else %}
+          <p>Sube una imagen y pulsa “Continuar” para verla aquí.</p>
+        {% endif %}
+      </div>
+    </td>
+  </tr>
+</table>
+
+<hr>
+<p><em>Autor:</em> {{ app_data.author }}</p>
+
+{% endblock %}

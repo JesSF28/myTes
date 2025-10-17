@@ -1,171 +1,120 @@
-# TESIS: Doctorado Jesús Martín Silva Fernández
-# Mayo 2025
-import sys
-import os
-import cv2
-import math
-import matplotlib.pyplot as plt
+# actual_alg.py
+# Lógica de reparación (proxy) con normalización robusta de canales.
+# repair_proxy_from_path(img_gray) -> np.array(Image [.png]) (RGB)
+
+from __future__ import annotations
+from io import BytesIO
 import numpy as np
+import cv2
 from PIL import Image
 
-def ChanVeseSegmentation(image,fn1,ruta1,multiple,num):
-    # Cargar la imagen desde la ruta especificada
-#    image = cv2.imread(filepath, 1)
-    image2 = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) # Convierte la imagen a escala de grises
-    img = np.array(image2, dtype=np.float64)         # Convierte la imagen a un arreglo de tipo float64
 
-    # Inicializar la función de nivel (Φ) para el método de conjuntos de nivel
-    IniLSF = np.ones((img.shape[0], img.shape[1]), img.dtype) # Inicializa con valores positivos
-    IniLSF[30:80, 30:80] = -1                                 # Define una región inicial con valores negativos
-    IniLSF = -IniLSF                                          # Invierte la función de nivel
-
-    # Convertir la imagen cargada a formato RGB para visualización
-    image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
-#    height, width = image.shape
-
-    # Parámetros de evolución
-    # mu = 1                 # Peso del término de suavidad
-    # nu = 0.003 * 255 * 255 # Peso del término de longitud
-    # num = 20               # Número de iteraciones
-    # epison = 1             # Parámetro de regularización para Heaviside
-    # step = 0.1             # Paso de evolución
-    # LSF = IniLSF           # Inicializar la función de nivel
-
-    # Parámetros de evolución
-    mu = 1                 # Peso del término de suavidad
-    nu = 0.003 * 255 * 255 # Peso del término de longitud
-    # num = 20               # Número de iteraciones
-    epison = 1             # Parámetro de regularización para Heaviside
-    step = 0.1             # Paso de evolución
-    LSF = IniLSF           # Inicializar la función de nivel
+def _ensure_u8(arr: np.ndarray) -> np.ndarray:
+    if arr.dtype == np.uint8:
+        return arr
+    if arr.dtype == bool:
+        return (arr.astype(np.uint8) * 255)
+    if np.issubdtype(arr.dtype, np.floating):
+        a = np.nan_to_num(arr, nan=0.0, posinf=1.0, neginf=0.0)
+        if a.max() <= 1.0:
+            a = (np.clip(a, 0.0, 1.0) * 255.0 + 0.5).astype(np.uint8)
+        else:
+            a = np.clip(a, 0.0, 255.0).astype(np.uint8)
+        return a
+    a = np.clip(arr.astype(np.int64), 0, 255).astype(np.uint8)
+    return a
 
 
-    # Evolución iterativa de la función de nivel
-    info=[]
-    info = [LSF]
+def _ensure_bgr_u8(img: np.ndarray) -> np.ndarray:
+    if not isinstance(img, np.ndarray):
+        raise TypeError("La imagen debe ser np.ndarray")
+
+    a = _ensure_u8(img)
+
+    if a.ndim == 2:
+        return cv2.cvtColor(a, cv2.COLOR_GRAY2BGR)
+
+    if a.ndim == 3:
+        c = a.shape[2]
+        if c == 1:
+            return cv2.cvtColor(a[:, :, 0], cv2.COLOR_GRAY2BGR)
+        if c == 3:
+            return a
+        if c == 4:
+            return cv2.cvtColor(a, cv2.COLOR_BGRA2BGR)
+
+    if a.ndim > 3:
+        a = a.squeeze()
+        if a.ndim == 3 and a.shape[2] in (1, 3, 4):
+            return _ensure_bgr_u8(a)
+        if a.ndim != 2:
+            a = a.reshape(a.shape[0], a.shape[1])
+
+    return cv2.cvtColor(a, cv2.COLOR_GRAY2BGR)
+
+
+def _png_array_from_rgb(rgb_u8: np.ndarray) -> np.ndarray:
+    pil_im = Image.fromarray(rgb_u8, mode="RGB")
+    from io import BytesIO
+    bio = BytesIO()
+    pil_im.save(bio, format="PNG")
+    bio.seek(0)
+    roundtrip = Image.open(bio).convert("RGB")
+    return np.array(roundtrip, dtype=np.uint8)
+
+
+def _repair_proxy_bgr(bgr: np.ndarray) -> np.ndarray:
+    bgr = _ensure_bgr_u8(bgr)
+
+    den = cv2.fastNlMeansDenoisingColored(
+        bgr, None, h=5, hColor=4, templateWindowSize=7, searchWindowSize=21
+    )
+    lab = cv2.cvtColor(den, cv2.COLOR_BGR2LAB)
+    L, a, bb = cv2.split(lab)
+    clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+    L2 = clahe.apply(L)
+    bgr2 = cv2.cvtColor(cv2.merge([L2, a, bb]), cv2.COLOR_LAB2BGR)
+
+    g = cv2.cvtColor(bgr2, cv2.COLOR_BGR2GRAY)
+    g = cv2.GaussianBlur(g, (0, 0), 0.8)
+    bin_inv = cv2.adaptiveThreshold(
+        g, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, 31, 10
+    )
+
+    k3 = cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3))
+    text = cv2.morphologyEx(bin_inv, cv2.MORPH_CLOSE, k3, iterations=1)
+
+    k_h = cv2.getStructuringElement(cv2.MORPH_RECT, (3, 1))
+    k_v = cv2.getStructuringElement(cv2.MORPH_RECT, (1, 3))
+    bridged = cv2.dilate(text, k_h, iterations=1)
+    bridged = cv2.erode(bridged, k_h, iterations=1)
+    bridged = cv2.dilate(bridged, k_v, iterations=1)
+    bridged = cv2.erode(bridged, k_v, iterations=1)
+
+    num, labels, stats, _ = cv2.connectedComponentsWithStats(bridged, connectivity=8)
+    clean = np.zeros_like(bridged)
     for i in range(1, num):
-        LSF = CV(LSF, img, mu, nu, epison, step, False) # Actualizar LSF
-        info.append(LSF) # Almacenar estado de la evolución
+        if stats[i, cv2.CC_STAT_AREA] >= 16:
+            clean[labels == i] = 255
 
-    # Devolver solo la última iteración si no se requiere almacenar todas
-    if not multiple:
-        info = [info[-1]]
+    clean = cv2.GaussianBlur(clean, (3, 3), 0.6)
 
-#    plt.figure(figsize=(10, 5))
-    n=0
-    plt.figure()
-    plt.imshow(image)
-    plt.xticks([])
-    plt.yticks([])
-    plt.contour(info[0], [0], colors="r", linewidths=2)
-    plt.draw()
-#    plt.axis([-n, width, -n, height])
-    plt.gca().set_axis_off()
-#    plt.show(block=False)
-    current_filename = f"{fn1}.jpg"
-    fn1=os.path.join(ruta1, current_filename)
-    plt.savefig(fn1)
-#        plt.cla()
-    plt.close()        
-#    exh_img(info)
-#    return
-#    ac_img,fn1=graba_img(image,info,fn,ruta1,n)
-#    print("arch chan_ves",ac_img[-1])
-#    print("ruta chan_ves",fn1)
-#    return Image.open(os.path.join(ruta1, ac_img[-1])),fn1
-    return Image.open(fn1),fn1
+    out_gray = np.full_like(g, 255, dtype=np.uint8)
+    out_gray[clean > 0] = 20
+    out_bgr = cv2.cvtColor(out_gray, cv2.COLOR_GRAY2BGR)
+    return out_bgr
 
-def graba_img(image,info,fn,ruta1,n):
-#    filename = os.path.basename(filepath)
-#    print(fn)
-    results = []
-    for i in range(len(info)):
-        plt.imshow(image)
-        plt.xticks([])
-        plt.yticks([])
-        plt.contour(info[i], [0], colors="r", linewidths=2)
-        plt.draw()
-        plt.show(block=False)
 
-        current_filename = f"{fn+n}{i + 1}.jpg"
-        fn1=os.path.join(ruta1, current_filename)
-        plt.savefig(fn1)
-        results.append(current_filename)
+def ChanVeseSegmentation(img_gray: np.ndarray) -> np.ndarray:
+    """
+    Entrada: img_gray (np.uint8, 2D o (H,W,1)).
+    Salida:  np.array(Image [.png]) RGB (reparada).
+    """
+    if not isinstance(img_gray, np.ndarray):
+        raise TypeError("img_gray debe ser np.ndarray")
+    bgr = _ensure_bgr_u8(img_gray)
+    out_bgr = _repair_proxy_bgr(bgr)
+    out_rgb = cv2.cvtColor(out_bgr, cv2.COLOR_BGR2RGB)
+    return _png_array_from_rgb(out_rgb)
 
-#        plt.cla()
-        plt.close()        
-    return results,fn1
 
-# Función auxiliar para operaciones matemáticas sobre matrices
-def mat_math(intput, str,img):
-    output = intput
-    for i in range(img.shape[0]):
-        for j in range(img.shape[1]):
-            if str == "atan":
-                output[i, j] = math.atan(intput[i, j])
-            if str == "sqrt":
-                output[i, j] = math.sqrt(intput[i, j])
-    return output
-
-# Método de evolución del contorno utilizando la ecuación de Chan-Vese
-def CV(LSF, img, mu, nu, epison, step, show=False):
-    # Calcular la derivada regularizada y la función Heaviside suavizada
-    Drc = (epison / math.pi) / (epison * epison + LSF * LSF)
-    Hea = 0.5 * (1 + (2 / math.pi) * mat_math(LSF / epison, "atan",img))
-
-    # Calcular gradiente de la función de nivel
-    Iy, Ix = np.gradient(LSF)
-    s = mat_math(Ix * Ix + Iy * Iy, "sqrt",img) # Magnitud del gradiente
-    Nx = Ix / (s + 0.000001)                # Componente X del vector normalizado
-    Ny = Iy / (s + 0.000001)                # Componente Y del vector normalizado
-    Mxx, Nxx = np.gradient(Nx)
-    Nyy, Myy = np.gradient(Ny)
-    cur = Nxx + Nyy # Curvatura media
-
-    # Calcular la longitud del contorno
-    Length = nu * Drc * cur
-
-    # Calcular término de penalización
-    Lap = cv2.Laplacian(LSF, -1)
-    Penalty = mu * (Lap - cur)
-
-    # Calcular términos de energía de región
-    s1 = Hea * img
-    s2 = (1 - Hea) * img
-    s3 = 1 - Hea
-    C1 = s1.sum() / Hea.sum() # Promedio dentro del contorno
-    C2 = s2.sum() / s3.sum()  # Promedio fuera del contorno
-    CVterm = Drc * (-1 * (img - C1) * (img - C1) + 1 * (img - C2) * (img - C2))
-
-    # Actualizar la función de nivel
-    LSF = LSF + step * (Length + Penalty + CVterm)
-
-    if show:
-        plt.imshow(s, cmap="gray"), plt.show()
-    return LSF
-
-def exh_img(image):
-
-#    print("Image shape:", image.shape)
-
-    # Access and print pixel values
-#    for y in range(image.shape[0]):
-#        for x in range(image.shape[1]):
-            # Access pixel values at (x, y)
-#            pixel = image[y, x]
-
-            # Print pixel values
- #           print(f"Pixel at ({x}, {y}): {pixel}")
-
-    # Display the image (optional)
- #   cv2.imshow('Image', image)
- #   cv2.waitKey(0)
- #   cv2.destroyAllWindows()
-    plt.figure(1)
- #   plt.figure(figsize=(3,3))
- #   plt.imshow(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
-    plt.imshow(image)
-    plt.show()
-  
-    return
-    
