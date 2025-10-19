@@ -1,0 +1,25 @@
+### Comandos github de reactualizacion 
+git branch -M main
+git add .
+git commit -m "v7"
+git push -u origin main
+
+### Actualizaciones futuras
+# 1) Traer y alinear tu rama con GitHub
+git status
+git fetch origin --prune
+git switch main         # o: git checkout main (si tu Git es antiguo)
+git pull --rebase origin main
+
+# 2) Registrar tus cambios locales y subirlos
+git add -A
+git commit -m "feat: actualización periódica $(Get-Date -Format yyyy-MM-dd)"
+git push origin main
+
+# (Opcional) marcar versión por tag
+# cambia v7.0.1 por tu número
+git tag -a v7.0.1 -m "versión v7.0.1"
+git push origin v7.0.1
+
+### Para clonar
+git clone --branch main --single-branch https://github.com/JesSF28/myTes.git myTes
