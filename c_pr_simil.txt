@@ -1,0 +1,51 @@
+## PROMPT para proyect integral .py
+Considerando los archivos:
+a) app.py
+b) proceso_vol.py
+c) similitud.py
+d) lote.html
+
+El codigo es:
+a) app.py
+b) proceso_vol.py
+c) similitud.py
+d) lote.html
+
+Mantener rigurosamente funcionalidad, sin CSS y minimo codigo en app.py, modificar codigo para:
+1. Poblar el combo name="arch":
+   - Considerando nombre de archivo (nom_arch) de static\descarga\*.tif, contar archivos (cant) en 
+     static\imagesp\L{nom_arch}_??.gt.*, si cant>0, agregar nom_arch = nom_arch+"#"
+   - Listar en combo name="arch" nom_arch de todos los archivos de static\descarga\*.tif 
+2. En frame 2, entre los botones "Reiniciar" y Procesar todos", agregar el boton "Calc Similitud" value="simil"
+3. Al hacer click en boton "simil" y si ultimo caracter de la cadena seleccionada en 
+   combo name="arch" (nom_arch[-1] = "#"):
+      - Sin refrescar, mantener frames del 3 al 7,
+      - Con el nombre de archivo seleccionado (nom_arch) en combo name="arch",nom_arch =nom_arch[:-1],
+   Realizar:
+      - Con nom_arch, leer consecutivamente todos los archivos de nombre "static\imagesp\L{nom_arch}_??.gt.txt 
+        y concatenarlos en una cadena (cad2)
+      - Calcular la cantidad de palabras de cad2 y asignarlos a cant2
+      - Leer el archivo  static\temp\{nom_arch}+"1.txt" y asignar a cadena (cad1)
+    
+   Usando procedimiento de similitud.py:
+      - Calcular la cantidad (cant1) de palabras que son iguales o similares lexicamente (aproximadas) 
+        de cad1 en cad2
+   Luego:
+      - Calcular el % de similitud de cad1 en cad2 usando la expresion psim= cant1/cant2*100 
+      - Exhibir en frame 5, a la derecha de area texto id="f5_txt":
+      - Cantidad de palabras similares: cant1
+      - Cantidad de palabras texto base: cant2
+      - % similitud: psim
+   Si chexkbox name="ppr":
+      - Leer el archivo  static\temp\{nom_arch}+"2.txt" y asignar a cadena (cad3)
+      - Con similitud.py, calcular la cantidad (cant3) de palabras que son iguales o similares 
+        lexicamente (aproximadas) de cad3 en cad2
+      - Calcular el % de similitud de cad3 en cad2 usando la expresion psim2= cant3/cant2*100 
+      - Exhibir en frame 5, a la derecha de area texto id="f6_txt":
+       - Cantidad de palabras similares: cant3
+       - Cantidad de palabras texto base: cant2
+       - % similitud: psim2
+
+3. Aumentar en 300% altura del frame 3.
+
+Generar el codigo adecuado y efectivo 

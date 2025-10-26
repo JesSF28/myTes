@@ -60,7 +60,7 @@
         <tr>
           <td id="frame2" valign="top" bgcolor="#F0F0F0">
             <b>Seleccionar Archivo para Texto</b>
-            <form method="post" action="/procesar_l">
+            <form id="frm_proc" method="post" action="/procesar_l">
               <table border="0" cellspacing="4" cellpadding="0" width="100%">
                 <tr>
                   <td valign="top" width="50%">
@@ -82,7 +82,8 @@
                     </div>
                     <div>
                       <label>Seleccione imagen:&nbsp;</label>
-                      <select name="arch" onchange="previewAll(this.value)">
+                      <!-- La lista ya viene con nombres base +/- '#' -->
+                      <select id="arch" name="arch" onchange="previewAll(this.value)">
                         {% for a in archivos_descarga %}
                           <option value="{{ a }}" {% if a==seleccion_actual %}selected{% endif %}>{{ a }}</option>
                         {% endfor %}
@@ -121,7 +122,7 @@
               </table>
             </form>
 
-            <!-- Línea final: botones a la DERECHA en la misma fila -->
+            <!-- Línea final: Reiniciar | Calc Similitud | Procesar todos -->
             <table border="0" cellspacing="0" cellpadding="0" width="100%">
               <tr>
                 <td valign="top" align="right">
@@ -129,9 +130,11 @@
                     <tr>
                       <td valign="top">
                         <form method="post" action="/eliminar_archivos">
-                          <!-- Cambia solo la etiqueta -->
                           <input type="submit" value="Reiniciar">
                         </form>
+                      </td>
+                      <td valign="top">
+                        <input type="button" value="Calc Similitud" onclick="calcSimil()">
                       </td>
                       <td valign="top">
                         <input type="button" value="Procesar todos" onclick="procesarTodos()">
@@ -197,14 +200,38 @@
         <!-- FRAME 5 (bg #D8D8D8) -->
         <tr>
           <td id="frame5" valign="top" bgcolor="#D8D8D8"><b>Texto OCR</b><br>
-            <textarea id="f5_txt" readonly cols="80">{{ frame5_txt or '' }}</textarea>
+            <table border="0" cellspacing="0" cellpadding="4" width="100%">
+              <tr>
+                <td valign="top" width="70%">
+                  <textarea id="f5_txt" readonly cols="80">{{ frame5_txt or '' }}</textarea>
+                </td>
+                <!-- Panel de resultados (cad1 vs cad2) -->
+                <td valign="top" width="30%">
+                  <div id="simil_box">
+                    <!-- cant1, cant2 y psim se colocan por AJAX -->
+                  </div>
+                </td>
+              </tr>
+            </table>
           </td>
         </tr>
 
         <!-- FRAME 6 (bg #D0D0D0) -->
         <tr>
           <td id="frame6" valign="top" bgcolor="#D0D0D0"><b>Post-proceso</b><br>
-            <textarea id="f6_txt" readonly cols="80">{{ frame6_txt or '' }}</textarea>
+            <table border="0" cellspacing="0" cellpadding="4" width="100%">
+              <tr>
+                <td valign="top" width="70%">
+                  <textarea id="f6_txt" readonly cols="80">{{ frame6_txt or '' }}</textarea>
+                </td>
+                <!-- Panel de resultados (cad3 vs cad2) cuando ppr está marcado -->
+                <td valign="top" width="30%">
+                  <div id="simil_box2">
+                    <!-- cant3, cant2 y psim2 se colocan por AJAX -->
+                  </div>
+                </td>
+              </tr>
+            </table>
           </td>
         </tr>
 
@@ -222,15 +249,12 @@
 <!-- ======= Autoajuste y reducción de tipografía (sin CSS externo) ======= -->
 <script type="text/javascript">
 (function() {
-  // Tamaño de fuente objetivo para todos los frames
   var FONT_PX = 12; // reducir texto interfaces
 
   function setFontSize(containerId) {
     var c = document.getElementById(containerId);
     if (!c) return;
-    // Aplica font-size reducido a todo dentro del frame
     c.style.fontSize = FONT_PX + "px";
-    // Asegurar también en controles
     var nodes = c.querySelectorAll("input, select, textarea, label, b, div, td, th, table, button");
     for (var i = 0; i < nodes.length; i++) {
       nodes[i].style.fontSize = FONT_PX + "px";
@@ -252,9 +276,25 @@
     }
   }
 
+  // Multiplicador para el frame 3 (300%)
+  function setHeightToViewportMult(id, pad, mult) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    var rect = el.getBoundingClientRect();
+    var top = rect.top;
+    var bottomPad = (typeof pad === "number" ? pad : 12);
+    var available = Math.max(100, Math.floor(window.innerHeight - top - bottomPad));
+    var h = Math.max(100, Math.floor(available * (mult || 1)));
+    if (el.tagName === "IFRAME") {
+      el.setAttribute("height", h);
+      el.style.height = h + "px";
+    } else {
+      el.style.height = h + "px";
+    }
+  }
+
   function resizeAll() {
-    // Alturas autoajustadas para iframes y textareas largos
-    setHeightToViewport("f3_iframe", 12);
+    setHeightToViewportMult("f3_iframe", 12, 3.0); // 300% en frame 3
     setHeightToViewport("f4_iframe", 12);
     setHeightToViewport("f5_txt",   12);
     setHeightToViewport("f6_txt",   12);
@@ -271,10 +311,101 @@
     setFontSize("frame7");
   }
 
+  // Botón "Procesar todos"
+  window.procesarTodos = function() {
+    var form = document.getElementById("frm_proc");
+    if (!form) return;
+    var hidden = document.createElement("input");
+    hidden.type = "hidden";
+    hidden.name = "arch";
+    hidden.value = "__ALL__";
+    form.appendChild(hidden);
+    form.submit();
+  };
+
+  // Botón "Calc Similitud" (AJAX, sin refrescar frames 3–7)
+  window.calcSimil = function() {
+    var sel = document.getElementById("arch");
+    if (!sel || sel.options.length === 0) return;
+    var val = sel.value || "";
+    var box1 = document.getElementById("simil_box");
+    var box2 = document.getElementById("simil_box2");
+    if (box1) box1.innerHTML = "";
+    if (box2) box2.innerHTML = "";
+
+    if (!val) {
+      if (box1) box1.innerHTML = "<b>(Seleccione una imagen)</b>";
+      return;
+    }
+    if (val.charAt(val.length - 1) !== "#") {
+      if (box1) box1.innerHTML = "<b>La selección no tiene '#': no hay GT en imagesp para comparar.</b>";
+      return;
+    }
+
+    // Detectar si el checkbox ppr está marcado
+    var pprChecked = false;
+    try {
+      var pprEl = document.querySelector('input[name="ppr"]');
+      pprChecked = !!(pprEl && pprEl.checked);
+    } catch(e) { pprChecked = false; }
+
+    fetch("/simil", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ arch: val, ppr: pprChecked })
+    })
+    .then(function(r){ return r.json(); })
+    .then(function(js) {
+      if (!js || js.ok !== true) {
+        var msg = (js && js.error) ? js.error : "Error calculando similitud.";
+        if (box1) box1.innerHTML = "<b>Error:</b> " + msg;
+        if (box2) box2.innerHTML = "";
+        return;
+      }
+
+      // Panel 1: OCR (cad1 vs cad2), junto a f5_txt
+      if (box1) {
+        var ps = (typeof js.psim === "number") ? js.psim.toFixed(2) : js.psim;
+        box1.innerHTML =
+          "<table border='0' cellspacing='0' cellpadding='2'>" +
+            "<tr><td><b>Cant. palabras similares:</b></td><td>&nbsp;" + js.cant1 + "</td></tr>" +
+            "<tr><td><b>Cant. palabras texto base:</b></td><td>&nbsp;" + js.cant2 + "</td></tr>" +
+            "<tr><td><b>% similitud:</b></td><td>&nbsp;" + ps + "</td></tr>" +
+          "</table>";
+      }
+
+      // Panel 2: Post-proceso (cad3 vs cad2), solo si ppr estaba marcado
+      if (box2) {
+        if (pprChecked && js.hasOwnProperty("psim2")) {
+          if (js.cant3 == null && js.psim2 == null) {
+            var w = js.warn ? js.warn : "(sin post-proceso)";
+            box2.innerHTML = "<b>Post-proceso:</b> " + w;
+          } else {
+            var ps2 = (typeof js.psim2 === "number") ? js.psim2.toFixed(2) : js.psim2;
+            box2.innerHTML =
+              "<table border='0' cellspacing='0' cellpadding='2'>" +
+                "<tr><td><b>Cant. palabras similares:</b></td><td>&nbsp;" + js.cant3 + "</td></tr>" +
+                "<tr><td><b>Cant. palabras texto base:</b></td><td>&nbsp;" + js.cant2 + "</td></tr>" +
+                "<tr><td><b>% similitud:</b></td><td>&nbsp;" + ps2 + "</td></tr>" +
+              "</table>";
+          }
+        } else {
+          box2.innerHTML = ""; // ppr desmarcado: no se muestra nada
+        }
+      }
+    })
+    .catch(function(err) {
+      if (box1) box1.innerHTML = "<b>Error:</b> " + (err && err.message ? err.message : err);
+      if (box2) box2.innerHTML = "";
+    });
+  };
+
+  // (placeholder) vista previa al cambiar combo; no recargamos frames
+  window.previewAll = function(val) {};
+
   window.addEventListener("load", function() {
     applySmallFontsAll();
     resizeAll();
-    // reintentos por si cambia el layout tras render
     setTimeout(function(){ applySmallFontsAll(); resizeAll(); }, 50);
     setTimeout(function(){ applySmallFontsAll(); resizeAll(); }, 150);
   });

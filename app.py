@@ -155,6 +155,18 @@ def eliminar_archivos():
         ctx = proceso_vol.estado_inicial(mensaje=f"Error eliminando archivos: {e}", show_descargas_box=True)
     return render_template("lote.html", app_data=app_data, **ctx)
 
+# === NUEVO: endpoint mínimo para calcular similitud (JSON) ===
+@app.route("/simil", methods=["POST"])
+def simil():
+    try:
+        data = request.get_json(force=True) or {}
+        arch_sel = (data.get("arch") or "").strip()
+        ppr_flag = bool(data.get("ppr"))  # <-- NUEVO
+        res = proceso_vol.calc_simil_json(arch_sel, ppr=ppr_flag)  # <-- pasa ppr
+        return jsonify(res), (200 if res.get("ok") else 400)
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 400
+
 # ------- Fin Proceso en lote -------
 
 # ------- Prepara entrenamiento -------

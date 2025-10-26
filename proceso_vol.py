@@ -5,6 +5,15 @@ proceso_vol.py (sin CSS)
 - Descarga PDF, divide y numera {img}_{seq:04d}.tif donde seq = ult 4 dígitos de ((pg1*2-1)+10000)
 - Flujo de borrado: elimina todos los archivos en static\\descarga, static\\entrena, static\\evalua, static\\temp
 - "Procesar todos": si arch == "__ALL__", procesa en lote todas las .tif de static\\descarga
+
+Extensiones nuevas:
+1) Combo 'arch' lista los nombres base de static\\descarga\\*.tif y si existen
+   static\\imagesp\\L{base}_??.gt.* entonces muestra "base#".
+2) Botón "Calc Similitud" calcula:
+   - cad1 = static\\temp\\{base}1.txt  vs  cad2 = concat de static\\imagesp\\L{base}_??.gt.txt
+   - si ppr=True y existe static\\temp\\{base}2.txt: cad3 vs cad2
+   Devolución JSON usada por lote.html para mostrar cant1/cant2/psim y cant3/psim2 sin refrescar frames 3–7.
+3) Frame 3 con multiplicador de altura (se maneja en lote.html).
 """
 
 import os
@@ -22,18 +31,26 @@ import utils
 import post_pnorv_1
 import palabr_clave
 
+# Para similitud con similitud.py
+import similitud  # usa calcular_similitud(...)
+
+from typing import List, Dict
+import re
+
+# --- Directorios ---
 DIR_DESCARGA = r"static\descarga"
 DIR_TEMP     = r"static\temp"
 DIR_MEJOR    = r"static\mejor"
 DIR_TESSDATA = r"tessdata"
 DIR_ENTRENA  = r"static\entrena"
 DIR_EVALUA   = r"static\evalua"
-# === NUEVO: carpeta de destino para copias tras descargar ===
 DIR_UPLOADS  = r"static\uploads"
+DIR_IMAGESP  = r"static\imagesp"   # donde se cuentan/leen L{base}_??.gt.*
 
 DEFAULT_STALL_TIMEOUT = 25
 DEFAULT_TIMEOUT_TOTAL = 1200
 
+_word_rx = re.compile(r"\w+", flags=re.UNICODE)
 
 # ---------- Utilitarios ----------
 
@@ -60,13 +77,28 @@ def _listar_traineddata():
     files = sorted(glob.glob(os.path.join(DIR_TESSDATA, "*.traineddata")))
     return [os.path.basename(f) for f in files]
 
-def _listar_descargas():
+def _bases_descarga():
+    """Devuelve lista de nombres base (sin extensión) de static\\descarga\\*.tif"""
     files = sorted(glob.glob(os.path.join(DIR_DESCARGA, "*.tif")))
-    return [os.path.basename(f) for f in files]
+    return [os.path.splitext(os.path.basename(f))[0] for f in files]
+
+def _listar_descargas_display():
+    """
+    Devuelve la lista para poblar el combo 'arch':
+      - nombre base (sin extensión)
+      - si existen archivos en static\\imagesp\\L{base}_??.gt.* -> añade '#' al final
+    """
+    bases = _bases_descarga()
+    out = []
+    for base in bases:
+        patron = os.path.join(DIR_IMAGESP, f"L{base}_??.gt.*")
+        cant = len(glob.glob(patron))
+        out.append(base + ("#" if cant > 0 else ""))
+    return out
 
 def _descargas_textarea_content():
-    lst = _listar_descargas()
-    return "\n".join(lst) if lst else "(sin archivos)"
+    files = sorted(glob.glob(os.path.join(DIR_DESCARGA, "*.tif")))
+    return "\n".join(os.path.basename(f) for f in files) if files else "(sin archivos)"
 
 def _save_preview_png(src_path, out_rel_under_static):
     out_abs = os.path.join("static", out_rel_under_static)
@@ -110,12 +142,7 @@ def _safe_remove(path):
     except Exception:
         pass
 
-# === NUEVO: copiar .tif de descarga a uploads si no existen ===
 def _copy_descargas_to_uploads_if_missing():
-    """
-    Copia todos los .tif de static\\descarga a static\\uploads
-    únicamente si no existen aún en uploads (no sobrescribe).
-    """
     try:
         os.makedirs(DIR_UPLOADS, exist_ok=True)
         for src in glob.glob(os.path.join(DIR_DESCARGA, "*.tif")):
@@ -123,9 +150,7 @@ def _copy_descargas_to_uploads_if_missing():
             if not os.path.exists(dst):
                 shutil.copy2(src, dst)
     except Exception:
-        # Evitar romper flujo principal por un problema de copia
         pass
-
 
 # ---------- Previews ----------
 
@@ -138,7 +163,6 @@ def _ensure_previews_for_descargas():
         if not os.path.exists(abs_png) or os.path.getsize(abs_png) == 0:
             _save_preview_png(tif_abs, rel_png)
 
-
 # ---------- Estado inicial ----------
 
 def estado_inicial(mensaje="", reset=False, show_descargas_box=False):
@@ -148,7 +172,8 @@ def estado_inicial(mensaje="", reset=False, show_descargas_box=False):
         "procesado": False,
         "modelos": _listar_modelos(),
         "entrenas": _listar_traineddata(),
-        "archivos_descarga": _listar_descargas(),
+        # combo con bases +/- '#'
+        "archivos_descarga": _listar_descargas_display(),
         "seleccion_actual": "",
         "frame3_img_rel": None,
         "frame4_img_rel": None,
@@ -159,14 +184,9 @@ def estado_inicial(mensaje="", reset=False, show_descargas_box=False):
         "descargas_text": _descargas_textarea_content()
     }
 
-
 # ---------- Borrado de archivos ----------
 
 def _delete_all_files_in_dir(dir_path):
-    """
-    Elimina SOLO archivos (no subcarpetas) en dir_path.
-    Devuelve cantidad de archivos eliminados.
-    """
     try:
         os.makedirs(dir_path, exist_ok=True)
         cnt = 0
@@ -183,44 +203,29 @@ def _delete_all_files_in_dir(dir_path):
         return 0
 
 def flujo_eliminar():
-    """
-    Elimina todos los archivos en:
-      - static\\descarga
-      - static\\evalua
-      - static\\entrena
-      - static\\temp
-    y retorna el contexto actualizado.
-    """
     c_desc = _delete_all_files_in_dir(DIR_DESCARGA)
     c_eval = _delete_all_files_in_dir(DIR_EVALUA)
     c_ent  = _delete_all_files_in_dir(DIR_ENTRENA)
     c_temp = _delete_all_files_in_dir(DIR_TEMP)
-
     _ensure_previews_for_descargas()
-
     msg = (f"Eliminados: descarga={c_desc}, evalua={c_eval}, "
            f"entrena={c_ent}, temp={c_temp}.")
     return estado_inicial(mensaje=msg, show_descargas_box=True)
-
 
 # ---------- Descargar + dividir ----------
 
 def run_descargar_y_dividir(nombre_img, url, pg1, pg2):
     os.makedirs(DIR_DESCARGA, exist_ok=True)
     nombre_img = (nombre_img or "img").strip()
-
     pg1_i = _to_int_or_none(pg1)
     pg2_i = _to_int_or_none(pg2)
     if pg1_i is None:
         pg1_i = 1
     if pg2_i is None:
         pg2_i = pg1_i
-
-    # Numeración requerida
     num_calc_raw = (pg1_i * 2 - 1) + 10000
-    start_seq = int(str(num_calc_raw)[-4:])  # 0001..9999
+    start_seq = int(str(num_calc_raw)[-4:])
     nombre_base = f"{nombre_img}_{start_seq:04d}"
-
     try:
         descargar_impl(
             nombre_base, url, pg1_i, pg2_i,
@@ -232,97 +237,85 @@ def run_descargar_y_dividir(nombre_img, url, pg1, pg2):
             descargar_impl(nombre_base, url, pg1_i, pg2_i)
         else:
             raise
-
     dividir_impl(nombre_base, start_seq=start_seq)
-
-    # Previews para nuevas descargas
     _ensure_previews_for_descargas()
-
-    # === NUEVO: tras descargar/dividir, copiar a uploads si aún no existen ===
     _copy_descargas_to_uploads_if_missing()
-
 
 # ---------- Núcleo de procesamiento por imagen ----------
 
 def _procesar_uno(modelo, entrena, arch, ppr, pcl, qplb_int):
-    """
-    Procesa una imagen .tif específica:
-      - Aplica modelo (utils.<modelo>) -> guarda static/temp/{base}1.tif y su preview PNG
-      - OCR con traineddata -> static/temp/{base}1.txt
-      - ppr: post_pnorv_1.palabr
-      - pcl: palabr_clave.palabr_c
-    """
+    # 'arch' normalizado a {base}.tif
     ruta_arch = os.path.join(DIR_DESCARGA, arch)
     base = os.path.splitext(os.path.basename(arch))[0]
-
-    # Previews original y de modelo
     _save_preview_png(ruta_arch, f"temp/{base}_orig.png")
-
     salida_modelo_tif = _aplicar_modelo(modelo or "modelo_identidad", ruta_arch, base)
     _save_preview_png(salida_modelo_tif, f"temp/{base}1.png")
-
-    # OCR
     _ocr_con_traineddata(entrena, base)
-
-    # Post-proceso opcional
     if ppr:
         try:
             _ppr_generar_txt2(base)
         except FileNotFoundError:
             pass
-
-    # Palabra-clave opcional
     if pcl:
         try:
             _pcl_generar_txt3(base, qplb_int)
         except FileNotFoundError:
             pass
 
+# ---------- Normalización de selección y flujo principal ----------
 
-# ---------- Flujo principal (uno o todos) ----------
+def _normalize_selected_arch(arch_value: str) -> str:
+    """
+    Convierte el valor del combo (p.ej. 'MiPagina#' o 'MiPagina' o 'MiPagina.tif')
+    al nombre de archivo en descarga con extensión .tif (p.ej. 'MiPagina.tif').
+    """
+    if not arch_value:
+        return ""
+    s = arch_value.strip()
+    if s.endswith("#"):
+        s = s[:-1]
+    low = s.lower()
+    if low.endswith(".tif") or low.endswith(".tiff"):
+        return os.path.basename(s)
+    return f"{s}.tif"
 
 def flujo_procesar(modelo, entrena, arch, ppr, pcl, qplb):
-    """
-    - Si arch == "__ALL__", procesa todas las .tif en static\\descarga.
-    - Si arch es un nombre concreto .tif, procesa solo esa.
-    """
-    # Normaliza qplb
     try:
         qplb_int = int(qplb or "3")
     except Exception:
         qplb_int = 3
 
-    # "Procesar todos"
+    # Procesar todos
     if arch in ("__ALL__", "*", "ALL", "__all__"):
-        archivos = _listar_descargas()
+        bases = _bases_descarga()
         total = 0
-        for a in archivos:
+        for b in bases:
             try:
-                _procesar_uno(modelo, entrena, a, ppr, pcl, qplb_int)
+                _procesar_uno(modelo, entrena, f"{b}.tif", ppr, pcl, qplb_int)
                 total += 1
             except Exception:
-                # Continúa con las demás aunque una falle
                 continue
-
         ctx = estado_inicial(
             mensaje=f"Procesar todos: {total} archivo(s) procesado(s).",
             show_descargas_box=True
         )
         ctx["procesado"] = True
-        # No fijamos seleccion_actual para que el usuario elija y se actualicen
         return ctx
 
-    # ----- Procesamiento de UNA imagen (flujo original) -----
+    # Una imagen
     ctx = estado_inicial()
     if not arch:
         ctx["mensaje"] = "Seleccione una imagen en 'Seleccione imagen'."
         return ctx
 
-    # Procesa esa imagen
-    _procesar_uno(modelo, entrena, arch, ppr, pcl, qplb_int)
+    arch_norm = _normalize_selected_arch(arch)
+    if not arch_norm or not os.path.exists(os.path.join(DIR_DESCARGA, arch_norm)):
+        ctx["mensaje"] = f"No existe el archivo: {arch_norm}"
+        return ctx
 
-    # Construye contexto para mostrar esa selección
-    base = os.path.splitext(os.path.basename(arch))[0]
+    _procesar_uno(modelo, entrena, arch_norm, ppr, pcl, qplb_int)
+
+    base = os.path.splitext(os.path.basename(arch_norm))[0]
     frame3_rel = f"temp/{base}_orig.png"
     frame4_rel = f"temp/{base}1.png"
 
@@ -331,8 +324,8 @@ def flujo_procesar(modelo, entrena, arch, ppr, pcl, qplb):
         "mensaje": "Procesamiento completado.",
         "modelos": _listar_modelos(),
         "entrenas": _listar_traineddata(),
-        "archivos_descarga": _listar_descargas(),
-        "seleccion_actual": arch,
+        "archivos_descarga": _listar_descargas_display(),
+        "seleccion_actual": arch,  # mantener lo que el usuario seleccionó (con o sin '#')
         "frame3_img_rel": frame3_rel,
         "frame4_img_rel": frame4_rel,
         "show_descargas_box": True,
@@ -342,7 +335,6 @@ def flujo_procesar(modelo, entrena, arch, ppr, pcl, qplb):
         "frame7_txt": _leer_texto(os.path.join(DIR_TEMP, f"{base}3.txt")),
     })
     return ctx
-
 
 # ---------- Aplicar modelo ----------
 
@@ -384,14 +376,12 @@ def _aplicar_modelo(modelo_nombre, ruta_entrada_tif, base_nombre):
             return True
         return False
 
-    # (1) fn(in_path, out_path)
     try:
         fn(ruta_entrada_tif, salida_tif)
         if os.path.exists(salida_tif) and os.path.getsize(salida_tif) > 0:
             return salida_tif
     except TypeError:
         pass
-    # (2) fn(ndarray)
     try:
         arr_bgr = cv2.imread(ruta_entrada_tif, cv2.IMREAD_UNCHANGED)
         if arr_bgr is None:
@@ -401,7 +391,6 @@ def _aplicar_modelo(modelo_nombre, ruta_entrada_tif, base_nombre):
             return salida_tif
     except Exception:
         pass
-    # (3) fn(in_path)
     try:
         res = fn(ruta_entrada_tif)
         if _save_result_to_tif(res, salida_tif):
@@ -412,7 +401,6 @@ def _aplicar_modelo(modelo_nombre, ruta_entrada_tif, base_nombre):
     if not (os.path.exists(salida_tif) and os.path.getsize(salida_tif) > 0):
         shutil.copyfile(ruta_entrada_tif, salida_tif)
     return salida_tif
-
 
 # ---------- OCR y post ----------
 
@@ -430,7 +418,6 @@ def _ppr_generar_txt2(base_nombre):
     tmp_base   = f"__tmp_ppr__{base_nombre}"
     tmp_in     = os.path.join(DIR_TEMP, f"{tmp_base}.txt")
     out_stage2 = os.path.join(DIR_TEMP, f"{base_nombre}2.txt")
-
     shutil.copyfile(src_stage1, tmp_in)
     texto2 = post_pnorv_1.palabr(DIR_TEMP + os.sep, tmp_base)
     _escribir_texto(out_stage2, texto2)
@@ -442,18 +429,14 @@ def _pcl_generar_txt3(base_nombre, qplb_int):
     in_stage1  = os.path.join(DIR_TEMP, f"{base_nombre}1.txt")
     in_stage2  = os.path.join(DIR_TEMP, f"{base_nombre}2.txt")
     out_stage3 = os.path.join(DIR_TEMP, f"{base_nombre}3.txt")
-
     if not os.path.exists(in_stage2):
         shutil.copyfile(in_stage1, in_stage2)
-
     tmp_base = f"__tmp_pcl__{base_nombre}"
     tmp_in1  = os.path.join(DIR_TEMP, f"{tmp_base}1.txt")
     shutil.copyfile(in_stage2, tmp_in1)
-
     keywords, avl_keywords, year, sender, receiver = palabr_clave.palabr_c(
         DIR_TEMP + os.sep, tmp_base, qplb_int
     )
-
     lines = []
     lines.append("PALABRAS CLAVE (TF-IDF):")
     lines.append(", ".join(keywords) if keywords else "(sin datos)")
@@ -466,7 +449,97 @@ def _pcl_generar_txt3(base_nombre, qplb_int):
     lines.append("REMITENTE(S): " + (", ".join(sender) if sender else "(ninguno)"))
     lines.append("DESTINATARIO(S): " + (", ".join(receiver) if receiver else "(ninguno)"))
     texto3 = "\n".join(lines)
-
     _escribir_texto(out_stage3, texto3)
     _safe_remove(tmp_in1)
     return texto3
+
+# ---------- Similitud (para AJAX JSON) ----------
+
+def _concat_imagesp_gt(base: str) -> str:
+    """Concatena el contenido de static\\imagesp\\L{base}_??.gt.txt en una sola cadena."""
+    patron_gt = os.path.join(DIR_IMAGESP, f"L{base}_??.gt.txt")
+    gt_files = sorted(glob.glob(patron_gt))
+    if not gt_files:
+        return ""
+    return "\n".join(_leer_texto(p) for p in gt_files)
+
+def _write_temp_gt_for_sim(base: str, cad2: str) -> str:
+    """
+    Escribe la cadena 'cad2' en un .txt temporal para poder usar similitud.calcular_similitud
+    con usar_txt=True. Devuelve la ruta del archivo .txt creado.
+    """
+    os.makedirs(DIR_TEMP, exist_ok=True)
+    out_path = os.path.join(DIR_TEMP, f"__gt_imagesp__{base}.txt")
+    _escribir_texto(out_path, cad2)
+    return out_path
+
+def calc_simil_json(arch_value: str, ppr: bool = False) -> Dict:
+    """
+    Calcula similitud entre:
+      - cad1: static\\temp\\{base}1.txt
+      - cad3: static\\temp\\{base}2.txt (solo si ppr=True y existe)
+      - cad2: concatenación de static\\imagesp\\L{base}_??.gt.txt  (texto base)
+    Usa similitud.calcular_similitud (usar_txt=True para cad2).
+    Requiere que arch_value termine en '#'.
+    """
+    if not arch_value:
+        return {"ok": False, "error": "No se recibió selección."}
+
+    if not arch_value.endswith("#"):
+        return {"ok": False, "error": "La selección no contiene '#'. No hay líneas GT en imagesp para comparar."}
+
+    base = arch_value[:-1].strip()
+    if not base:
+        return {"ok": False, "error": "Selección inválida."}
+
+    # cad2: GT concatenado desde imagesp
+    cad2 = _concat_imagesp_gt(base)
+    if not cad2:
+        return {"ok": False, "error": f"No se encontraron GT: static\\imagesp\\L{base}_??.gt.txt"}
+
+    # Guardar cad2 en un txt temporal y usar similitud.py (usar_txt=True)
+    gt_temp_path = _write_temp_gt_for_sim(base, cad2)
+
+    # ---- Similitud (cad1 vs cad2) ----
+    ruta_cad1 = os.path.join(DIR_TEMP, f"{base}1.txt")
+    if not os.path.isfile(ruta_cad1):
+        return {"ok": False, "error": f"No existe texto OCR: {ruta_cad1}. Procese la imagen antes de calcular similitud."}
+
+    res1 = similitud.calcular_similitud(
+        ruta_test1=ruta_cad1,
+        ruta_test2=gt_temp_path,
+        usar_txt=True
+    )
+    cant2 = int(res1.get("cant2", 0))
+    cant1 = int(res1.get("cant1", 0))
+    psim = float(res1.get("psim", 0.0))
+
+    out = {
+        "ok": True,
+        "base": base,
+        "cant1": cant1,
+        "cant2": cant2,
+        "psim": psim
+    }
+
+    # ---- Similitud post-proceso (cad3 vs cad2), solo si ppr ----
+    if ppr:
+        ruta_cad3 = os.path.join(DIR_TEMP, f"{base}2.txt")
+        if os.path.isfile(ruta_cad3):
+            res3 = similitud.calcular_similitud(
+                ruta_test1=ruta_cad3,
+                ruta_test2=gt_temp_path,
+                usar_txt=True
+            )
+            out.update({
+                "cant3": int(res3.get("cant1", 0)),  # cant1 del segundo cálculo = cant3
+                "psim2": float(res3.get("psim", 0.0))
+            })
+        else:
+            out.update({
+                "cant3": None,
+                "psim2": None,
+                "warn": f"No existe post-proceso: {ruta_cad3}"
+            })
+
+    return out
