@@ -1,0 +1,86 @@
+tipo=palm, psm=13, itera=400, BCER=NA, BWER=NA, skip-ratio=0.000, fecha=2025-10-29 23:02:34
+tipo=palm, psm=13, itera=400, BCER=NA, BWER=NA, skip-ratio=0.000, fecha=2025-10-29 23:04:43
+tipo=palm, psm=13, itera=400, BCER=NA, BWER=NA, skip-ratio=0.000, fecha=2025-10-29 23:15:18
+tipo=palm, psm=13, itera=400, BCER=NA, BWER=NA, skip-ratio=0.000, fecha=2025-10-29 23:24:10
+tipo=palm, psm=13, itera=400, BCER=NA, BWER=NA, skip-ratio=0.000, fecha=2025-10-29 23:27:14
+tipo=palm, psm=13, itera=400, BCER=NA, BWER=NA, skip-ratio=0.000, fecha=2025-10-29 23:42:36
+tipo=palm, psm=13, itera=400, BCER=NA, BWER=NA, skip-ratio=0.000, fecha=2025-10-30 13:18:13
+tipo=palm, psm=13, itera=10000, BCER=NA, BWER=NA, skip-ratio=5.100, fecha=2025-11-01 19:05:15
+tipo=palm, psm=13, itera=10000, BCER=NA, BWER=NA, skip-ratio=5.100, fecha=2025-11-07 23:57:09
+tipo=palm, psm=13, itera=20000, BCER=NA, BWER=NA, skip-ratio=NA, fecha=2025-11-08 00:06:01
+tipo=palm, psm=13, itera=20000, BCER=NA, BWER=NA, skip-ratio=NA, fecha=2025-11-08 00:07:46
+tipo=palm, psm=13, itera=20000, BCER=NA, BWER=NA, skip-ratio=NA, fecha=2025-11-08 00:11:59
+tipo=palm, psm=13, itera=20000, BCER=NA, BWER=NA, skip-ratio=NA, fecha=2025-11-08 00:16:12
+tipo=palm, psm=13, itera=10000, BCER=NA, BWER=NA, skip-ratio=3.500, fecha=2025-11-09 21:05:53
+tipo=palm, psm=13, itera=20000, BCER=NA, BWER=NA, skip-ratio=NA, fecha=2025-11-09 22:57:45
+tipo=palm, psm=13, itera=20000, BCER=NA, BWER=NA, skip-ratio=NA, fecha=2025-11-09 22:59:29
+tipo=palm, psm=13, itera=10000, BCER=NA, BWER=NA, skip-ratio=3.500, fecha=2025-11-13 00:30:54
+tipo=palm, psm=13, itera=20000, BCER=NA, BWER=NA, skip-ratio=2.300, fecha=2025-11-13 01:49:48
+tipo=palm, psm=13, itera=10000, BCER=NA, BWER=NA, skip-ratio=3.300, fecha=2025-11-17 12:57:44
+tipo=palm, psm=13, itera=400, BCER=23.792, BWER=47.943, skip-ratio=0.000, fecha=2025-11-17 19:56:50
+tipo=palm, psm=13, itera=400, BCER=23.792, BWER=47.943, skip-ratio=0.000, cant_arch=0, tiempo=76.744, fecha=2025-11-17 20:35:23
+tipo=palm, psm=13, itera=400, BCER=23.792, BWER=47.943, skip-ratio=0.000, cant_arch=0, tiempo=76.047, fecha=2025-11-17 21:22:30
+tipo=palm, psm=13, itera=400, BCER=23.792, BWER=47.943, skip-ratio=0.000, cant_arch=1, tiempo=74.956, fecha=2025-11-17 21:36:27
+tipo=palm, psm=13, itera=20000, BCER=1.437, BWER=4.199, skip-ratio=3.500, cant_arch=22, tiempo=3964.933, fecha=2025-11-18 00:40:41
+tipo=palm, psm=13, itera=400, BCER=26.899, BWER=54.858, skip-ratio=0.000, cant_arch=1, tiempo=72.737, fecha=2025-11-25 09:00:48
+tipo=palm, psm=13, itera=400, BCER=84.093, BWER=84.370, skip-ratio=0.000, cant_arch=1, tiempo=84.136, fecha=2025-11-25 09:11:09
+tipo=palm, psm=13, itera=400, BCER=22.288, BWER=49.335, skip-ratio=0.000, cant_arch=1, tiempo=109.785, fecha=2025-11-25 15:30:18
+tipo=palm, psm=13, itera=400, BCER=26.899, BWER=54.858, skip-ratio=0.000, cant_arch=1, tiempo=149.526, fecha=2025-11-25 16:16:45
+tipo=palm, psm=13, itera=20000, BCER=1.410, BWER=3.863, skip-ratio=3.400, cant_arch=25, tiempo=4023.877, fecha=2025-11-27 01:57:59
+tipo=palm, psm=13, itera=20000, BCER=1.135, BWER=4.584, skip-ratio=1.700, cant_arch=27, tiempo=4203.052, fecha=2025-11-27 12:15:34
+tipo=palm, psm=13, itera=20000, BCER=1.382, BWER=4.983, skip-ratio=3.600, cant_arch=29, tiempo=4189.873, fecha=2025-11-27 22:00:39
+tipo=palm, psm=13, itera=20000, BCER=1.424, BWER=5.620, skip-ratio=2.000, cant_arch=32, tiempo=4237.755, fecha=2025-11-29 01:05:09
+tipo=palm, psm=13, itera=400, BCER=20.711, BWER=44.471, skip-ratio=7.500, cant_arch=1, tiempo=104.455, fecha=2025-11-29 13:37:54
+tipo=palm, psm=13, itera=400, BCER=20.711, BWER=44.471, skip-ratio=7.500, cant_arch=1, tiempo=102.558, fecha=2025-11-29 13:55:29
+tipo=palm, psm=13, itera=20000, BCER=1.078, BWER=6.089, skip-ratio=2.400, cant_arch=3, tiempo=3846.563, fecha=2025-11-30 00:46:09
+tipo=palm, psm=13, itera=400, BCER=NA, BWER=NA, skip-ratio=NA, cant_arch=1, tiempo=2.250, fecha=2025-11-30 12:15:54
+tipo=palm, psm=13, itera=400, BCER=NA, BWER=NA, skip-ratio=NA, cant_arch=1, tiempo=1.971, fecha=2025-11-30 12:19:02
+tipo=palm, psm=13, itera=400, BCER=28.798, BWER=63.134, skip-ratio=0.000, cant_arch=1, tiempo=76.909, fecha=2025-11-30 12:27:46
+tipo=palm, psm=13, itera=400, BCER=32.683, BWER=66.530, skip-ratio=0.000, cant_arch=1, tiempo=61.290, fecha=2025-11-30 12:32:16
+tipo=palm, psm=13, itera=400, BCER=21.290, BWER=48.368, skip-ratio=0.000, cant_arch=1, tiempo=105.297, fecha=2025-11-30 12:36:21
+tipo=palm, psm=13, itera=400, BCER=18.856, BWER=43.111, skip-ratio=0.000, cant_arch=1, tiempo=93.264, fecha=2025-11-30 12:40:21
+tipo=palm, psm=13, itera=400, BCER=20.711, BWER=44.471, skip-ratio=7.500, cant_arch=1, tiempo=124.945, fecha=2025-11-30 12:46:18
+tipo=palm, psm=13, itera=400, BCER=20.711, BWER=44.471, skip-ratio=7.500, cant_arch=1, tiempo=99.135, fecha=2025-11-30 12:46:34
+tipo=palm, psm=13, itera=400, BCER=19.779, BWER=46.915, skip-ratio=0.000, cant_arch=1, tiempo=104.056, fecha=2025-11-30 12:50:34
+tipo=palm, psm=13, itera=400, BCER=21.902, BWER=48.706, skip-ratio=3.500, cant_arch=1, tiempo=99.335, fecha=2025-11-30 12:53:36
+tipo=palm, psm=13, itera=400, BCER=30.233, BWER=60.172, skip-ratio=0.000, cant_arch=1, tiempo=71.603, fecha=2025-11-30 12:56:25
+tipo=palm, psm=13, itera=400, BCER=23.792, BWER=47.943, skip-ratio=0.000, cant_arch=1, tiempo=78.369, fecha=2025-11-30 12:59:23
+tipo=palm, psm=13, itera=400, BCER=24.177, BWER=54.823, skip-ratio=0.000, cant_arch=1, tiempo=91.596, fecha=2025-11-30 13:02:30
+tipo=palm, psm=13, itera=400, BCER=34.954, BWER=70.207, skip-ratio=4.250, cant_arch=34, tiempo=142.609, fecha=2025-11-30 13:11:05
+tipo=palm, psm=13, itera=20000, BCER=1.279, BWER=5.010, skip-ratio=2.000, cant_arch=34, tiempo=4409.025, fecha=2025-11-30 16:16:25
+tipo=palm, psm=13, itera=400, BCER=25.601, BWER=51.236, skip-ratio=0.000, cant_arch=1, tiempo=74.465, fecha=2025-11-30 22:37:44
+tipo=palm, psm=13, itera=400, BCER=20.145, BWER=42.969, skip-ratio=0.000, cant_arch=2, tiempo=92.917, fecha=2025-11-30 23:42:56
+tipo=palm, psm=13, itera=20000, BCER=1.590, BWER=5.796, skip-ratio=2.000, cant_arch=34, tiempo=4195.266, fecha=2025-12-01 01:15:59
+tipo=palm, psm=13, itera=400, BCER=23.280, BWER=48.618, skip-ratio=68.750, cant_arch=1, tiempo=124.593, fecha=2025-12-01 07:37:12
+tipo=palm, psm=13, itera=400, BCER=32.096, BWER=61.300, skip-ratio=27.000, cant_arch=1, tiempo=97.506, fecha=2025-12-01 07:44:45
+tipo=palm, psm=13, itera=400, BCER=26.839, BWER=57.428, skip-ratio=0.000, cant_arch=1, tiempo=105.573, fecha=2025-12-01 07:48:30
+tipo=palm, psm=6, itera=400, BCER=NA, BWER=NA, skip-ratio=NA, cant_arch=0, tiempo=2.047, fecha=2025-12-01 08:52:37
+tipo=palm, psm=13, itera=400, BCER=22.706, BWER=50.888, skip-ratio=0.000, cant_arch=1, tiempo=97.093, fecha=2025-12-01 08:56:14
+tipo=palm, psm=13, itera=400, BCER=20.284, BWER=42.545, skip-ratio=0.000, cant_arch=1, tiempo=116.773, fecha=2025-12-01 09:03:03
+tipo=palm, psm=13, itera=400, BCER=21.567, BWER=49.189, skip-ratio=0.000, cant_arch=1, tiempo=114.437, fecha=2025-12-01 09:06:30
+tipo=palm, psm=13, itera=400, BCER=21.717, BWER=53.294, skip-ratio=0.000, cant_arch=1, tiempo=121.955, fecha=2025-12-01 09:12:37
+tipo=palm, psm=13, itera=400, BCER=23.729, BWER=52.704, skip-ratio=0.000, cant_arch=1, tiempo=115.994, fecha=2025-12-01 09:21:55
+tipo=palm, psm=13, itera=400, BCER=21.343, BWER=51.862, skip-ratio=0.000, cant_arch=1, tiempo=114.218, fecha=2025-12-01 09:25:19
+tipo=palm, psm=13, itera=400, BCER=21.406, BWER=47.172, skip-ratio=0.000, cant_arch=1, tiempo=111.546, fecha=2025-12-01 09:34:00
+tipo=palm, psm=13, itera=400, BCER=20.352, BWER=48.525, skip-ratio=0.000, cant_arch=1, tiempo=118.987, fecha=2025-12-01 09:41:56
+tipo=palm, psm=13, itera=400, BCER=20.207, BWER=48.196, skip-ratio=0.000, cant_arch=1, tiempo=134.314, fecha=2025-12-01 09:46:11
+tipo=palm, psm=13, itera=400, BCER=23.005, BWER=56.163, skip-ratio=0.000, cant_arch=1, tiempo=120.103, fecha=2025-12-01 09:49:23
+tipo=palm, psm=13, itera=400, BCER=23.028, BWER=51.789, skip-ratio=0.000, cant_arch=1, tiempo=125.274, fecha=2025-12-01 09:53:26
+tipo=palm, psm=13, itera=400, BCER=24.293, BWER=53.317, skip-ratio=0.000, cant_arch=1, tiempo=112.605, fecha=2025-12-01 09:56:41
+tipo=palm, psm=13, itera=400, BCER=24.974, BWER=52.978, skip-ratio=0.000, cant_arch=1, tiempo=101.043, fecha=2025-12-01 10:04:35
+tipo=palm, psm=13, itera=400, BCER=27.482, BWER=56.378, skip-ratio=0.000, cant_arch=1, tiempo=94.680, fecha=2025-12-01 10:11:05
+tipo=palm, psm=13, itera=400, BCER=28.975, BWER=60.630, skip-ratio=0.000, cant_arch=1, tiempo=97.401, fecha=2025-12-01 10:14:04
+tipo=palm, psm=13, itera=400, BCER=38.099, BWER=74.805, skip-ratio=0.000, cant_arch=1, tiempo=65.527, fecha=2025-12-01 10:16:30
+tipo=palm, psm=13, itera=400, BCER=22.307, BWER=49.460, skip-ratio=0.000, cant_arch=1, tiempo=84.619, fecha=2025-12-01 10:25:26
+tipo=palm, psm=13, itera=400, BCER=22.360, BWER=50.874, skip-ratio=0.000, cant_arch=1, tiempo=71.230, fecha=2025-12-01 10:35:46
+tipo=palm, psm=13, itera=400, BCER=22.370, BWER=53.236, skip-ratio=0.000, cant_arch=1, tiempo=77.499, fecha=2025-12-01 10:54:38
+tipo=palm, psm=13, itera=400, BCER=18.704, BWER=45.274, skip-ratio=0.000, cant_arch=1, tiempo=97.431, fecha=2025-12-01 10:58:41
+tipo=, psm=13, itera=400, BCER=NA, BWER=NA, skip-ratio=NA, cant_arch=1, tiempo=0.914, fecha=2025-12-01 12:54:57
+tipo=palm, psm=13, itera=400, BCER=18.704, BWER=45.274, skip-ratio=0.000, cant_arch=1, tiempo=161.330, fecha=2025-12-01 13:03:49
+tipo=palm, psm=13, itera=400, BCER=17.083, BWER=40.483, skip-ratio=0.000, cant_arch=1, tiempo=168.365, fecha=2025-12-01 13:09:59
+tipo=palm, psm=13, itera=400, BCER=38.099, BWER=74.805, skip-ratio=0.000, cant_arch=1, tiempo=46.596, fecha=2025-12-01 19:02:24
+tipo=palm, psm=13, itera=400, BCER=19.888, BWER=40.948, skip-ratio=3.500, cant_arch=1, tiempo=69.187, fecha=2025-12-01 20:10:47
+tipo=palm, psm=13, itera=400, BCER=21.625, BWER=52.047, skip-ratio=0.000, cant_arch=1, tiempo=64.694, fecha=2025-12-01 21:12:23
+tipo=palm, psm=13, itera=400, BCER=18.175, BWER=41.164, skip-ratio=0.000, cant_arch=1, tiempo=71.895, fecha=2025-12-01 21:57:01
+tipo=palm, psm=13, itera=400, BCER=21.613, BWER=43.922, skip-ratio=0.000, cant_arch=1, tiempo=63.698, fecha=2025-12-01 23:25:44
+tipo=palm, psm=13, itera=20000, BCER=0.997, BWER=3.960, skip-ratio=1.500, cant_arch=34, tiempo=4287.884, fecha=2025-12-02 01:18:39

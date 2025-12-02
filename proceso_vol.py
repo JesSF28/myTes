@@ -6,14 +6,25 @@ proceso_vol.py (sin CSS)
 - Flujo de borrado: elimina todos los archivos en static\\descarga, static\\entrena, static\\evalua, static\\temp
 - "Procesar todos": si arch == "__ALL__", procesa en lote todas las .tif de static\\descarga
 
-Extensiones nuevas:
-1) Combo 'arch' lista los nombres base de static\\descarga\\*.tif y si existen
-   static\\imagesp\\L{base}_??.gt.* entonces muestra "base#".
+Extensiones:
+1) Combo 'arch' lista los nombres base de static\\descarga\\*.tif y marca:
+   - '+' si existe static\\imagespe\\{base}3.txt (o static\\imagespe\\L{base}3.txt)
+   - '#' si existen static\\imagesp\\L{base}_??.gt.* (GT por líneas)
 2) Botón "Calc Similitud" calcula:
-   - cad1 = static\\temp\\{base}1.txt  vs  cad2 = concat de static\\imagesp\\L{base}_??.gt.txt
+   - cad1 = static\\temp\\{base}1.txt
+   - cad2 = static\\imagespe\\{base}3.txt (o L{base}3.txt) si existe; si no, concat de static\\imagesp\\L{base}_??.gt.txt
    - si ppr=True y existe static\\temp\\{base}2.txt: cad3 vs cad2
-   Devolución JSON usada por lote.html para mostrar cant1/cant2/psim y cant3/psim2 sin refrescar frames 3–7.
-3) Frame 3 con multiplicador de altura (se maneja en lote.html).
+3) Frame 8 muestra cad2 (texto base usado en la similitud).
+
+Extensión adicional:
+- Graba en static\\estadistica\\result2:
+    modelo, trained, imagen, s1_c, s1_r, s2_c, p1_c, p2_c
+  donde:
+    s1_c = cant1 (Simil1 OCR)
+    s1_r = cant2 (Refer)
+    s2_c = coinc_w (Simil2 OCR)
+    p1_c = cant3 (Simil1 Post)
+    p2_c = coinc_w2 (Simil2 Post)
 """
 
 import os
@@ -31,21 +42,24 @@ import utils
 import post_pnorv_1
 import palabr_clave
 
-# Para similitud con similitud.py
-import similitud  # usa calcular_similitud(...)
+# Para similitud
+import similitud       # calcular_similitud(...)
+import similitud2      # calcular_similitud2(...)
 
-from typing import List, Dict
+from typing import Dict
 import re
 
 # --- Directorios ---
-DIR_DESCARGA = r"static\descarga"
-DIR_TEMP     = r"static\temp"
-DIR_MEJOR    = r"static\mejor"
-DIR_TESSDATA = r"tessdata"
-DIR_ENTRENA  = r"static\entrena"
-DIR_EVALUA   = r"static\evalua"
-DIR_UPLOADS  = r"static\uploads"
-DIR_IMAGESP  = r"static\imagesp"   # donde se cuentan/leen L{base}_??.gt.*
+DIR_DESCARGA    = r"static\descarga"
+DIR_TEMP        = r"static\temp"
+DIR_MEJOR       = r"static\mejor"
+DIR_TESSDATA    = r"tessdata"
+DIR_ENTRENA     = r"static\entrena"
+DIR_EVALUA      = r"static\evalua"
+DIR_UPLOADS     = r"static\uploads"
+DIR_IMAGESP     = r"static\imagesp"      # GT por líneas L{base}_??.gt.*
+DIR_IMAGESPE    = r"static\imagespe"     # texto base alternativo {base}3.txt o L{base}3.txt
+DIR_ESTADISTICA = r"static\estadistica"  # NUEVO: estadística de similitudes
 
 DEFAULT_STALL_TIMEOUT = 25
 DEFAULT_TIMEOUT_TOTAL = 1200
@@ -63,6 +77,7 @@ def _to_int_or_none(x):
     except Exception:
         return None
 
+
 def _listar_modelos():
     stems = []
     for f in sorted(glob.glob(os.path.join(DIR_MEJOR, "*"))):
@@ -73,32 +88,22 @@ def _listar_modelos():
                 stems.append(stem)
     return stems
 
+
 def _listar_traineddata():
     files = sorted(glob.glob(os.path.join(DIR_TESSDATA, "*.traineddata")))
     return [os.path.basename(f) for f in files]
+
 
 def _bases_descarga():
     """Devuelve lista de nombres base (sin extensión) de static\\descarga\\*.tif"""
     files = sorted(glob.glob(os.path.join(DIR_DESCARGA, "*.tif")))
     return [os.path.splitext(os.path.basename(f))[0] for f in files]
 
-def _listar_descargas_display():
-    """
-    Devuelve la lista para poblar el combo 'arch':
-      - nombre base (sin extensión)
-      - si existen archivos en static\\imagesp\\L{base}_??.gt.* -> añade '#' al final
-    """
-    bases = _bases_descarga()
-    out = []
-    for base in bases:
-        patron = os.path.join(DIR_IMAGESP, f"L{base}_??.gt.*")
-        cant = len(glob.glob(patron))
-        out.append(base + ("#" if cant > 0 else ""))
-    return out
 
 def _descargas_textarea_content():
     files = sorted(glob.glob(os.path.join(DIR_DESCARGA, "*.tif")))
     return "\n".join(os.path.basename(f) for f in files) if files else "(sin archivos)"
+
 
 def _save_preview_png(src_path, out_rel_under_static):
     out_abs = os.path.join("static", out_rel_under_static)
@@ -115,6 +120,7 @@ def _save_preview_png(src_path, out_rel_under_static):
         cv2.imwrite(out_abs, arr)
     return out_rel_under_static
 
+
 def _leer_texto(path):
     if not path or not os.path.exists(path):
         return ""
@@ -130,10 +136,12 @@ def _leer_texto(path):
     except Exception:
         return ""
 
+
 def _escribir_texto(path, contenido):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         f.write("" if contenido is None else str(contenido))
+
 
 def _safe_remove(path):
     try:
@@ -141,6 +149,7 @@ def _safe_remove(path):
             os.remove(path)
     except Exception:
         pass
+
 
 def _copy_descargas_to_uploads_if_missing():
     try:
@@ -163,6 +172,34 @@ def _ensure_previews_for_descargas():
         if not os.path.exists(abs_png) or os.path.getsize(abs_png) == 0:
             _save_preview_png(tif_abs, rel_png)
 
+# ---------- Listado para combo 'arch' ----------
+
+def _listar_descargas_display():
+    """
+    Devuelve la lista para poblar el combo 'arch':
+      - nombre base (sin extensión)
+      - si existe static\\imagespe\\{base}3.txt o static\\imagespe\\L{base}3.txt -> añade '+'
+      - si existen archivos en static\\imagesp\\L{base}_??.gt.* -> añade '#'
+    """
+    bases = _bases_descarga()
+    out = []
+    for base in bases:
+        label = base
+
+        # ¿Existe texto base alternativo en imagespe?
+        alt1 = os.path.join(DIR_IMAGESPE, f"{base}3.txt")
+        alt2 = os.path.join(DIR_IMAGESPE, f"L{base}3.txt")
+        if os.path.isfile(alt1) or os.path.isfile(alt2):
+            label += "+"
+
+        # ¿Existen GT en imagesp?
+        patron_gt = os.path.join(DIR_IMAGESP, f"L{base}_??.gt.*")
+        if glob.glob(patron_gt):
+            label += "#"
+
+        out.append(label)
+    return out
+
 # ---------- Estado inicial ----------
 
 def estado_inicial(mensaje="", reset=False, show_descargas_box=False):
@@ -172,7 +209,6 @@ def estado_inicial(mensaje="", reset=False, show_descargas_box=False):
         "procesado": False,
         "modelos": _listar_modelos(),
         "entrenas": _listar_traineddata(),
-        # combo con bases +/- '#'
         "archivos_descarga": _listar_descargas_display(),
         "seleccion_actual": "",
         "frame3_img_rel": None,
@@ -180,6 +216,9 @@ def estado_inicial(mensaje="", reset=False, show_descargas_box=False):
         "frame5_txt": "",
         "frame6_txt": "",
         "frame7_txt": "",
+        "frame8_txt": "",
+        "modelo_actual": "",
+        "entrena_actual": "",
         "show_descargas_box": show_descargas_box,
         "descargas_text": _descargas_textarea_content()
     }
@@ -201,6 +240,7 @@ def _delete_all_files_in_dir(dir_path):
         return cnt
     except Exception:
         return 0
+
 
 def flujo_eliminar():
     c_desc = _delete_all_files_in_dir(DIR_DESCARGA)
@@ -244,7 +284,6 @@ def run_descargar_y_dividir(nombre_img, url, pg1, pg2):
 # ---------- Núcleo de procesamiento por imagen ----------
 
 def _procesar_uno(modelo, entrena, arch, ppr, pcl, qplb_int):
-    # 'arch' normalizado a {base}.tif
     ruta_arch = os.path.join(DIR_DESCARGA, arch)
     base = os.path.splitext(os.path.basename(arch))[0]
     _save_preview_png(ruta_arch, f"temp/{base}_orig.png")
@@ -266,26 +305,36 @@ def _procesar_uno(modelo, entrena, arch, ppr, pcl, qplb_int):
 
 def _normalize_selected_arch(arch_value: str) -> str:
     """
-    Convierte el valor del combo (p.ej. 'MiPagina#' o 'MiPagina' o 'MiPagina.tif')
+    Convierte el valor del combo (p.ej. 'MiPagina#', 'MiPagina+', 'MiPagina+#', 'MiPagina.tif')
     al nombre de archivo en descarga con extensión .tif (p.ej. 'MiPagina.tif').
     """
     if not arch_value:
         return ""
     s = arch_value.strip()
-    if s.endswith("#"):
-        s = s[:-1]
+    # Eliminar marcadores '+' y '#'
+    s = s.replace("#", "").replace("+", "")
     low = s.lower()
     if low.endswith(".tif") or low.endswith(".tiff"):
         return os.path.basename(s)
     return f"{s}.tif"
 
+
 def flujo_procesar(modelo, entrena, arch, ppr, pcl, qplb):
+    """
+    Procesa:
+      - Una imagen seleccionada en 'arch' (valor del combo, puede terminar en '+', '#', '+#')
+      - O todas las imágenes si arch == '__ALL__', '*', 'ALL', '__all__'
+
+    Devuelve siempre un dict 'ctx' para render_template("lote.html", **ctx).
+    """
+    ctx = estado_inicial()
+
     try:
         qplb_int = int(qplb or "3")
     except Exception:
         qplb_int = 3
 
-    # Procesar todos
+    # ---- Procesar todos ----
     if arch in ("__ALL__", "*", "ALL", "__all__"):
         bases = _bases_descarga()
         total = 0
@@ -295,15 +344,17 @@ def flujo_procesar(modelo, entrena, arch, ppr, pcl, qplb):
                 total += 1
             except Exception:
                 continue
+
         ctx = estado_inicial(
             mensaje=f"Procesar todos: {total} archivo(s) procesado(s).",
             show_descargas_box=True
         )
-        ctx["procesado"] = True
+        ctx["procesado"]      = True
+        ctx["modelo_actual"]  = modelo or ""
+        ctx["entrena_actual"] = entrena or ""
         return ctx
 
-    # Una imagen
-    ctx = estado_inicial()
+    # ---- Sin selección ----
     if not arch:
         ctx["mensaje"] = "Seleccione una imagen en 'Seleccione imagen'."
         return ctx
@@ -313,11 +364,15 @@ def flujo_procesar(modelo, entrena, arch, ppr, pcl, qplb):
         ctx["mensaje"] = f"No existe el archivo: {arch_norm}"
         return ctx
 
+    # ---- Procesar una sola imagen ----
     _procesar_uno(modelo, entrena, arch_norm, ppr, pcl, qplb_int)
 
     base = os.path.splitext(os.path.basename(arch_norm))[0]
     frame3_rel = f"temp/{base}_orig.png"
     frame4_rel = f"temp/{base}1.png"
+
+    # cad2: primero texto base en imagespe, luego GT concatenado si no existe
+    cad2 = _cad2_from_imagespe_or_gt(base)
 
     ctx.update({
         "procesado": True,
@@ -325,7 +380,7 @@ def flujo_procesar(modelo, entrena, arch, ppr, pcl, qplb):
         "modelos": _listar_modelos(),
         "entrenas": _listar_traineddata(),
         "archivos_descarga": _listar_descargas_display(),
-        "seleccion_actual": arch,  # mantener lo que el usuario seleccionó (con o sin '#')
+        "seleccion_actual": arch,
         "frame3_img_rel": frame3_rel,
         "frame4_img_rel": frame4_rel,
         "show_descargas_box": True,
@@ -333,6 +388,9 @@ def flujo_procesar(modelo, entrena, arch, ppr, pcl, qplb):
         "frame5_txt": _leer_texto(os.path.join(DIR_TEMP, f"{base}1.txt")),
         "frame6_txt": _leer_texto(os.path.join(DIR_TEMP, f"{base}2.txt")),
         "frame7_txt": _leer_texto(os.path.join(DIR_TEMP, f"{base}3.txt")),
+        "frame8_txt": cad2 or "",
+        "modelo_actual": modelo or "",
+        "entrena_actual": entrena or "",
     })
     return ctx
 
@@ -413,6 +471,7 @@ def _ocr_con_traineddata(trained_filename, base_nombre):
     _escribir_texto(txt_path, texto)
     return txt_path
 
+
 def _ppr_generar_txt2(base_nombre):
     src_stage1 = os.path.join(DIR_TEMP, f"{base_nombre}1.txt")
     tmp_base   = f"__tmp_ppr__{base_nombre}"
@@ -424,6 +483,7 @@ def _ppr_generar_txt2(base_nombre):
     _safe_remove(tmp_in)
     _safe_remove(os.path.join(DIR_TEMP, f"{tmp_base}1.txt"))
     return out_stage2
+
 
 def _pcl_generar_txt3(base_nombre, qplb_int):
     in_stage1  = os.path.join(DIR_TEMP, f"{base_nombre}1.txt")
@@ -453,7 +513,7 @@ def _pcl_generar_txt3(base_nombre, qplb_int):
     _safe_remove(tmp_in1)
     return texto3
 
-# ---------- Similitud (para AJAX JSON) ----------
+# ---------- Texto base (GT / imagespe) ----------
 
 def _concat_imagesp_gt(base: str) -> str:
     """Concatena el contenido de static\\imagesp\\L{base}_??.gt.txt en una sola cadena."""
@@ -462,6 +522,22 @@ def _concat_imagesp_gt(base: str) -> str:
     if not gt_files:
         return ""
     return "\n".join(_leer_texto(p) for p in gt_files)
+
+
+def _cad2_from_imagespe_or_gt(base: str) -> str:
+    """
+    Si existe static\\imagespe\\{base}3.txt o static\\imagespe\\L{base}3.txt,
+    devuelve ese contenido como cad2.
+    En caso contrario, concatena GT desde static\\imagesp\\L{base}_??.gt.txt.
+    """
+    alt1 = os.path.join(DIR_IMAGESPE, f"{base}3.txt")
+    alt2 = os.path.join(DIR_IMAGESPE, f"L{base}3.txt")
+    if os.path.isfile(alt1):
+        return _leer_texto(alt1)
+    if os.path.isfile(alt2):
+        return _leer_texto(alt2)
+    return _concat_imagesp_gt(base)
+
 
 def _write_temp_gt_for_sim(base: str, cad2: str) -> str:
     """
@@ -473,56 +549,124 @@ def _write_temp_gt_for_sim(base: str, cad2: str) -> str:
     _escribir_texto(out_path, cad2)
     return out_path
 
-def calc_simil_json(arch_value: str, ppr: bool = False) -> Dict:
+# ---------- Estadística en result2 ----------
+
+def _append_stats_result2(modelo: str, entrena: str, imagen: str,
+                          s1_c: int, s1_r: int, s2_c: int,
+                          p1_c: int, p2_c: int) -> None:
+    """
+    Graba/añade una línea en static\\estadistica\\result2 con columnas:
+      modelo  trained imagen  s1_c  s1_r  s2_c  p1_c  p2_c
+    """
+    try:
+        os.makedirs(DIR_ESTADISTICA, exist_ok=True)
+        path = os.path.join(DIR_ESTADISTICA, "result2")
+        nuevo = not os.path.exists(path)
+        with open(path, "a", encoding="utf-8") as f:
+            if nuevo:
+                f.write("modelo\ttrained\timagen\ts1_c\ts1_r\ts2_c\tp1_c\tp2_c\n")
+            # valores (si vienen None, los forzamos a 0 o cadena vacía)
+            modelo  = modelo or ""
+            entrena = entrena or ""
+            imagen  = imagen or ""
+            s1_c = int(s1_c) if s1_c is not None else 0
+            s1_r = int(s1_r) if s1_r is not None else 0
+            s2_c = int(s2_c) if s2_c is not None else 0
+            p1_c = int(p1_c) if p1_c is not None else 0
+            p2_c = int(p2_c) if p2_c is not None else 0
+            f.write(f"{modelo}\t{entrena}\t{imagen}\t{s1_c}\t{s1_r}\t{s2_c}\t{p1_c}\t{p2_c}\n")
+    except Exception:
+        # No hacer fallar el flujo por error de escritura
+        pass
+
+# ---------- Similitud (AJAX JSON) ----------
+
+def calc_simil_json(arch_value: str,
+                    ppr: bool = False,
+                    modelo: str = "",
+                    entrena: str = "") -> Dict:
     """
     Calcula similitud entre:
       - cad1: static\\temp\\{base}1.txt
       - cad3: static\\temp\\{base}2.txt (solo si ppr=True y existe)
-      - cad2: concatenación de static\\imagesp\\L{base}_??.gt.txt  (texto base)
-    Usa similitud.calcular_similitud (usar_txt=True para cad2).
-    Requiere que arch_value termine en '#'.
+      - cad2: static\\imagespe\\{base}3.txt o static\\imagespe\\L{base}3.txt si existe,
+              en caso contrario concatenación de static\\imagesp\\L{base}_??.gt.txt.
+
+    Además, graba en static\\estadistica\\result2 los valores:
+      modelo, trained, imagen, s1_c, s1_r, s2_c, p1_c, p2_c.
     """
     if not arch_value:
         return {"ok": False, "error": "No se recibió selección."}
 
-    if not arch_value.endswith("#"):
-        return {"ok": False, "error": "La selección no contiene '#'. No hay líneas GT en imagesp para comparar."}
+    # Ahora aceptamos que termine en '#' o en '+'
+    last = arch_value[-1]
+    if last not in ("#", "+"):
+        return {
+            "ok": False,
+            "error": "La selección no contiene '+' ni '#'. No hay texto base para comparar."
+        }
 
-    base = arch_value[:-1].strip()
+    # arch_value puede ser 'base#', 'base+', 'base+#'
+    base = arch_value[:-1].strip()   # quitamos el último carácter ('#' o '+')
+    # Por si quedara algún marcador interno, los eliminamos
+    base = base.replace("+", "").replace("#", "")
     if not base:
         return {"ok": False, "error": "Selección inválida."}
 
-    # cad2: GT concatenado desde imagesp
-    cad2 = _concat_imagesp_gt(base)
+    # cad2: primero imagespe, luego GT concatenado
+    cad2 = _cad2_from_imagespe_or_gt(base)
     if not cad2:
-        return {"ok": False, "error": f"No se encontraron GT: static\\imagesp\\L{base}_??.gt.txt"}
+        return {"ok": False, "error": f"No se encontró texto base ni en imagespe ni GT para: {base}"}
 
-    # Guardar cad2 en un txt temporal y usar similitud.py (usar_txt=True)
     gt_temp_path = _write_temp_gt_for_sim(base, cad2)
 
-    # ---- Similitud (cad1 vs cad2) ----
+    # --- Similitud OCR vs cad2 (cad1) ---
     ruta_cad1 = os.path.join(DIR_TEMP, f"{base}1.txt")
     if not os.path.isfile(ruta_cad1):
         return {"ok": False, "error": f"No existe texto OCR: {ruta_cad1}. Procese la imagen antes de calcular similitud."}
 
+    # 1) Bolsa de palabras (similitud.py)
     res1 = similitud.calcular_similitud(
         ruta_test1=ruta_cad1,
         ruta_test2=gt_temp_path,
         usar_txt=True
     )
-    cant2 = int(res1.get("cant2", 0))
-    cant1 = int(res1.get("cant1", 0))
-    psim = float(res1.get("psim", 0.0))
+    cant2 = int(res1.get("cant2", 0))     # referencia
+    cant1 = int(res1.get("cant1", 0))     # coincidentes
+    psim  = float(res1.get("psim", 0.0))  # %
 
-    out = {
+    # 2) WER (similitud2.py)
+    res2 = similitud2.calcular_similitud2(
+        ruta_test1=ruta_cad1,
+        ruta_test2=gt_temp_path,
+        usar_txt=True,
+        fuzzy_threshold=0.85
+    )
+    coinc_w = int(res2.get("coincidentes", 0))
+    n_ref   = int(res2.get("n_ref", 0))
+    psim_w  = float(res2.get("sim_por_wer", 0.0))
+    wer_val = float(res2.get("wer", 0.0))
+    expr_c  = res2.get("expr_coincidentes", "")
+    expr_r  = res2.get("expr_referencia", "")
+
+    out: Dict = {
         "ok": True,
         "base": base,
         "cant1": cant1,
         "cant2": cant2,
-        "psim": psim
+        "psim": psim,
+        "wer": wer_val,
+        "coinc_w": coinc_w,
+        "n_ref": n_ref,
+        "psim_w": psim_w,
+        "expr_coincidentes": expr_c,
+        "expr_referencia": expr_r,
     }
 
-    # ---- Similitud post-proceso (cad3 vs cad2), solo si ppr ----
+    # --- Similitud post-proceso (cad3 vs cad2), si ppr ---
+    cant3_for_stats = None
+    coinc_w2_for_stats = None
+
     if ppr:
         ruta_cad3 = os.path.join(DIR_TEMP, f"{base}2.txt")
         if os.path.isfile(ruta_cad3):
@@ -531,15 +675,57 @@ def calc_simil_json(arch_value: str, ppr: bool = False) -> Dict:
                 ruta_test2=gt_temp_path,
                 usar_txt=True
             )
+            res4 = similitud2.calcular_similitud2(
+                ruta_test1=ruta_cad3,
+                ruta_test2=gt_temp_path,
+                usar_txt=True,
+                fuzzy_threshold=0.85
+            )
+            cant3 = int(res3.get("cant1", 0))
+            psim2 = float(res3.get("psim", 0.0))
+            coinc_w2 = int(res4.get("coincidentes", 0))
+            n_ref2   = int(res4.get("n_ref", 0))
+            psim_w2  = float(res4.get("sim_por_wer", 0.0))
+            wer2     = float(res4.get("wer", 0.0))
+
             out.update({
-                "cant3": int(res3.get("cant1", 0)),  # cant1 del segundo cálculo = cant3
-                "psim2": float(res3.get("psim", 0.0))
+                "cant3": cant3,
+                "psim2": psim2,
+                "coinc_w2": coinc_w2,
+                "n_ref2": n_ref2,
+                "psim_w2": psim_w2,
+                "wer2": wer2,
+                "expr_coincidentes2": res4.get("expr_coincidentes", ""),
+                "expr_referencia2": res4.get("expr_referencia", ""),
             })
+
+            cant3_for_stats = cant3
+            coinc_w2_for_stats = coinc_w2
         else:
             out.update({
                 "cant3": None,
                 "psim2": None,
+                "coinc_w2": None,
+                "n_ref2": None,
+                "psim_w2": None,
+                "wer2": None,
                 "warn": f"No existe post-proceso: {ruta_cad3}"
             })
+
+    # --- Grabación en result2 ---
+    try:
+        _append_stats_result2(
+            modelo=modelo,
+            entrena=entrena,
+            imagen=arch_value,    # valor crudo del combo (con +/#)
+            s1_c=cant1,
+            s1_r=cant2,
+            s2_c=coinc_w,
+            p1_c=cant3_for_stats,
+            p2_c=coinc_w2_for_stats
+        )
+    except Exception:
+        # No romper si algo falla
+        pass
 
     return out

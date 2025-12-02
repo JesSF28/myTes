@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Evaluación .box</title>
+</head>
+<body style="margin:0; padding:4px; font-family:Arial, sans-serif; font-size:10px;">
+
+  <table style="width:100%; border-collapse:collapse; font-family:Arial, sans-serif; font-size:10px;">
+
+    <!-- 1ª línea: título general estático -->
+    <tr>
+      <th colspan="3" style="text-align:center; border-bottom:1px solid #000000;">
+        Evaluación .box
+      </th>
+    </tr>
+
+    <!-- 2ª línea: subtítulos por columna estáticos -->
+    <tr>
+      <th style="text-align:left; border-bottom:1px solid #000000;">Nom_Arch</th>
+      <th style="text-align:left; border-bottom:1px solid #000000;">Car_gt</th>
+      <th style="text-align:left; border-bottom:1px solid #000000;">Fil_box</th>
+    </tr>
+
+    <!-- Fila para botón Salir -->
+    <tr>
+      <td colspan="3" style="text-align:right; padding-top:2px; padding-bottom:2px;">
+        <button type="button" onclick="salirFrame()">Salir</button>
+      </td>
+    </tr>
+
+    {% if resultados and resultados['grupos'] %}
+      <!-- Grupos, con numeración consecutiva -->
+      {% for group_key, g in resultados['grupos']|dictsort %}
+        <!-- Subtítulo de grupo con numeración -->
+        <tr>
+          <td colspan="3" style="border-top:1px solid #cccccc; padding-top:2px;">
+            <strong>{{ loop.index }}. Grupo {{ group_key }}</strong>
+          </td>
+        </tr>
+
+        <!-- Detalle por archivo del grupo -->
+        {% for row in g['rows'] %}
+          <tr>
+            <td style="border-bottom:1px solid #eeeeee; padding:1px 2px;">
+              {{ row['nom_arch'] }}
+            </td>
+            <td style="border-bottom:1px solid #eeeeee; padding:1px 2px;">
+              {{ row['car_gt'] }}
+            </td>
+            <td style="border-bottom:1px solid #eeeeee; padding:1px 2px;">
+              {% if row['mismatch'] %}
+                <span style="color:#cc0000; font-weight:bold;">
+                  {{ row['fil_box'] }}*
+                </span>
+              {% else %}
+                {{ row['fil_box'] }}
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+
+        <!-- Subtotales por agrupamiento: acg[g] y dif[g] -->
+        <tr>
+          <td colspan="3" style="text-align:right; padding-top:1px; padding-bottom:2px;">
+            Subtotal acg[g]: {{ g['acg'] }}&nbsp;&nbsp;
+            dif[g]: {{ g['dif'] }}
+          </td>
+        </tr>
+      {% endfor %}
+
+      <!-- Última fila: totales -->
+      <tr>
+        <td colspan="3" style="text-align:right; font-weight:bold; border-top:1px solid #000000; padding-top:2px;">
+          Total acg[g]: {{ resultados['total_acg'] }}&nbsp;&nbsp;
+          Total dif[g]: {{ resultados['total_dif'] }}
+        </td>
+      </tr>
+    {% else %}
+      <tr>
+        <td colspan="3" style="padding-top:4px;">
+          No se encontraron archivos .box para evaluar.
+        </td>
+      </tr>
+    {% endif %}
+  </table>
+
+  <script>
+    function salirFrame() {
+      // Avisar a la página padre que oculte el overlay
+      if (window.parent && window.parent.ocultarOverlayGt) {
+        window.parent.ocultarOverlayGt();
+      } else {
+        // Caso extremo: si se abre directamente, cerrar pestaña/ventana
+        if (window.history.length > 1) {
+          window.history.back();
+        } else {
+          window.close();
+        }
+      }
+    }
+  </script>
+
+</body>
+</html>

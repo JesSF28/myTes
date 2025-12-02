@@ -1,0 +1,41 @@
+Considerando los archivos:
+1. app.py
+2. entrenar.py
+3. entrenar_f1.html
+4. entrenar_f2_exec.html
+5. entrenar_reset_done.html
+ 
+El codigo de estos archivos es:
+1. app.py
+2. entrenar.py
+3. entrenar_f1.html
+4. entrenar_f2_exec.html
+5. entrenar_reset_done.html
+
+Mantener rigurosamente la funcionalidad, sin CSS y codigo minimo en app.py, modificar para:
+a) En frame 1, en la ultima linea, a la derecha, agregar el boton name="reinic" con etiqueta "Reiniciar":
+   - Al hacer click en boton "reinic", se elimina todos los archivos de:
+     static\ground-truth\
+     static\output\
+     static\traineddata_parts\
+   - El boton "reinic" se desactiva cuando esta procesando al hacer click en boton "Ejecutar"
+b) En frame 1, en la misma linea y, antes del boton "reinic", agregar una barra de progreso en tiempo 
+   real del proceso.
+
+c) Al hacer click en boton value="Ejecutar", exhibir avance de barra color gris de izquierda a derecha 
+   en fondo blanco, segun estado actual de proceso:
+   - Al hacer click al boton value="Ejecutar" se inicia un spinner movimiento circular de 
+     caracteres (/\-|), en el extremo izquierdo de la barra.
+   - La barra gris se exhibe hacia la derecha segun avance de cada actividad realizada en el proceso
+   - La barra se detiene al terminar proceso pintando en gris todo el recuadro de la barra
+ c) Al termino de proceso, en carpeta static\estadistica\ en archivo "result", grabar de la linea del ultimo 
+    checkpoint (optimo) generado:
+    - Var_1, etiqueta "tipo"
+    - Var_2, etiqueta "psm"
+    - Valor de texto name="itera", etiqueta "itera"
+    - De  _LAST_TRAIN_LINE:
+      Valor de BCER, etiqueta "BCER"
+      Valor de BWER, etiqueta "BWER"
+      Valor de Skip-ratio, etiqueta "skip-ratio"
+      Fecha y hora actual.
+Generar codigo

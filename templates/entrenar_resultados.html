@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html>
+  <body bgcolor="#FFFFFF">
+    <!-- Fuente general -->
+    <font face="Times New Roman" size="2">
+
+      <h3 align="center">
+        <font size="3">Resultados de Entrenamiento</font>
+      </h3>
+
+      <!-- Tabla con letra más pequeña -->
+      <font size="1">
+      <table border="1" cellspacing="0" cellpadding="3" width="100%">
+        <tr bgcolor="#E0E0E0">
+          <th>Iteraciones / Cant. archivos</th>
+          <th>BCER&nbsp;%</th>
+          <th>BWER&nbsp;%</th>
+          <th>Skip-ratio&nbsp;%</th>
+          <th>Tiempo (s)</th>
+          <th>Fecha</th>
+        </tr>
+
+        {% if filas %}
+          {% for r in filas %}
+          <tr align="center">
+            <td>itera={{ r.itera }} / cant_arch={{ r.cant_arch }}</td>
+
+            <!-- BCER con 2 decimales si es numérico, si no mostrar tal cual (ej. 'NA') -->
+            <td>
+              {% if r.BCER and r.BCER != 'NA' %}
+                {{ '%.2f' % (r.BCER|float) }}
+              {% else %}
+                {{ r.BCER }}
+              {% endif %}
+            </td>
+
+            <!-- BWER con 2 decimales -->
+            <td>
+              {% if r.BWER and r.BWER != 'NA' %}
+                {{ '%.2f' % (r.BWER|float) }}
+              {% else %}
+                {{ r.BWER }}
+              {% endif %}
+            </td>
+
+            <!-- skip-ratio con 2 decimales -->
+            <td>
+              {% if r.skip_ratio and r.skip_ratio != 'NA' %}
+                {{ '%.2f' % (r.skip_ratio|float) }}
+              {% else %}
+                {{ r.skip_ratio }}
+              {% endif %}
+            </td>
+
+            <td>{{ r.tiempo }}</td>
+            <td>{{ r.fecha }}</td>
+          </tr>
+          {% endfor %}
+        {% else %}
+          <tr>
+            <td colspan="6" align="center">
+              <i>No hay resultados registrados en static/estadistica/result.</i>
+            </td>
+          </tr>
+        {% endif %}
+      </table>
+      </font>
+
+    </font>
+  </body>
+</html>

@@ -56,15 +56,27 @@ from entrenar import (
     stream_image_tif,
     stream_image_png,
     reset_for_new_image,
-    get_itera,          # <-- AÑADIR
+    get_itera,          # <-- ya agregado
+    get_progress_json,  # <-- NUEVO
+    clear_train_dirs,   # <-- NUEVO
 )
 
 import proceso_vol
 import sys, os, shutil
+from genera_box import procesar_box
+from compara_gt import compara_gt
+from angulo_t import enderezar_imagen
+
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+ESTAD_DIR = os.path.join(BASE_DIR, "static", "estadistica")
 
 DEVELOPMENT_ENV = True
 TESSDATA_DIR = os.path.join(os.getcwd(), "tessdata")
 tess_cfg = f'--tessdata-dir {"tessdata"} --oem 1 --psm 3 -l spa'
+# Ruta de Tesseract usada en toda la tesis (misma que en ocrt())
+TESSERACT_EXE = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+
 
 app = Flask(__name__)
 app.secret_key = "secret_key_for_session"
@@ -135,16 +147,30 @@ def descargar():
 # -- RENOMBRADO --
 @app.route("/procesar_l", methods=["POST"])
 def procesar_l():
-    modelo  = request.form.get("modelo") or ""
-    entrena = request.form.get("entrena") or ""
-    arch    = request.form.get("arch") or ""
-    ppr  = bool(request.form.get("ppr"))
-    pcl  = bool(request.form.get("pcl"))
-    qplb = request.form.get("qplb") or "3"
-    try:
+    modelo  = request.form.get("modelo", "")    # <select name="modelo">
+    entrena = request.form.get("entrena", "")   # <select name="entrena">
+    arch    = request.form.get("arch", "")      # <select name="arch">
+    ppr     = bool(request.form.get("ppr"))     # checkbox
+    pcl     = bool(request.form.get("pcl"))     # checkbox
+    qplb    = request.form.get("qplb", "3")     # cantidad palabra-clave
+
+    # Si se pulsó el botón "Otra Imagen"
+    if "otra" in request.form:
+        ctx = proceso_vol.estado_inicial(
+            mensaje="Seleccione una nueva imagen.",
+            show_descargas_box=True
+        )
+    else:
+        # Procesar una imagen o todas
         ctx = proceso_vol.flujo_procesar(modelo, entrena, arch, ppr, pcl, qplb)
-    except Exception as e:
-        ctx = proceso_vol.estado_inicial(mensaje=f"Error en procesamiento: {e}", show_descargas_box=True)
+
+    # Seguridad: si por algún error flujo_procesar no devolviera dict
+    if not isinstance(ctx, dict):
+        ctx = proceso_vol.estado_inicial(
+            mensaje="(Error interno: contexto vacío en procesar_l)",
+            show_descargas_box=True
+        )
+
     return render_template("lote.html", app_data=app_data, **ctx)
 
 @app.route("/eliminar_archivos", methods=["POST"])
@@ -158,15 +184,126 @@ def eliminar_archivos():
 # === NUEVO: endpoint mínimo para calcular similitud (JSON) ===
 @app.route("/simil", methods=["POST"])
 def simil():
-    try:
-        data = request.get_json(force=True) or {}
-        arch_sel = (data.get("arch") or "").strip()
-        ppr_flag = bool(data.get("ppr"))  # <-- NUEVO
-        res = proceso_vol.calc_simil_json(arch_sel, ppr=ppr_flag)  # <-- pasa ppr
-        return jsonify(res), (200 if res.get("ok") else 400)
-    except Exception as e:
-        return jsonify({"ok": False, "error": str(e)}), 400
+    data = request.get_json(force=True) or {}
+    arch   = data.get("arch", "")
+    ppr    = bool(data.get("ppr"))
+    modelo = data.get("modelo", "")
+    entrena = data.get("entrena", "")
+    res = proceso_vol.calc_simil_json(arch, ppr, modelo, entrena)
+    return jsonify(res)
 
+@app.route("/guardar_result2", methods=["POST"])
+def guardar_result2():
+    """
+    Guarda (reemplazando filas viejas) una línea en static/estadistica/result2 con formato:
+    modelo \t trained \t imagen \t s1_c \t s1_r \t s2_c \t p1_c \t p2_c
+
+    - Si ya existen filas para la misma combinación trained+imagen (o con imagen igual y trained vacío),
+      se eliminan TODAS esas filas viejas.
+    - Se limpia cualquier línea corrupta que tenga más de 8 columnas, quedándonos solo con las 8 primeras.
+    - Se añade UNA sola fila nueva con modelo+trained correctos.
+    """
+
+    # ---------- 1) Leer JSON enviado desde lote.html ----------
+    data = request.get_json(silent=True) or {}
+
+    modelo  = str(data.get("modelo", "")).strip()
+    trained = str(data.get("trained", "")).strip()   # combo name="entrena"
+    imagen  = str(data.get("imagen", "")).strip()    # combo name="arch"
+
+    # Si no hay trained o imagen, no grabamos
+    if not trained or not imagen:
+        return jsonify({"ok": False, "error": "Faltan campos trained o imagen"}), 400
+
+    def _to_int_safe(x):
+        try:
+            return int(x)
+        except Exception:
+            return 0
+
+    s1_c = _to_int_safe(data.get("s1_c"))
+    s1_r = _to_int_safe(data.get("s1_r"))
+    s2_c = _to_int_safe(data.get("s2_c"))
+    p1_c = _to_int_safe(data.get("p1_c"))
+    p2_c = _to_int_safe(data.get("p2_c"))
+
+    # ---------- 2) Ubicar archivo result2 ----------
+    base_dir   = os.path.dirname(os.path.abspath(__file__))
+    estad_dir  = os.path.join(base_dir, "static", "estadistica")
+    os.makedirs(estad_dir, exist_ok=True)
+    path_res2  = os.path.join(estad_dir, "result2")
+
+    # ---------- 3) Leer todas las líneas existentes ----------
+    lines = []
+    if os.path.exists(path_res2):
+        with open(path_res2, "r", encoding="utf-8", errors="ignore") as f:
+            lines = f.read().splitlines()
+
+    # Detectar cabecera "modelo\ttrained\timagen..."
+    header = None
+    start_idx = 0
+    if lines:
+        first = lines[0]
+        if first.startswith("modelo") and "\ttrained\t" in first:
+            header = first
+            start_idx = 1
+
+    new_lines = []
+    if header is not None:
+        # Cabecera se deja tal cual
+        new_lines.append(header)
+
+    # ---------- 4) Limpiar líneas viejas y eliminar duplicados ----------
+    for line in lines[start_idx:]:
+        if not line.strip():
+            continue
+
+        cols = line.split("\t")
+
+        # Normalizar: quedarnos solo con los primeros 8 campos
+        # (modelo, trained, imagen, s1_c, s1_r, s2_c, p1_c, p2_c)
+        if len(cols) >= 8:
+            cols = cols[:8]
+        else:
+            # Rellenar faltantes con vacío hasta 8 columnas
+            while len(cols) < 8:
+                cols.append("")
+
+        modelo0  = cols[0].strip()
+        trained0 = cols[1].strip()
+        imagen0  = cols[2].strip()
+
+        # Si la cabecera antigua se coló como línea normal, conservarla
+        if modelo0 == "modelo" and trained0 == "trained":
+            # Si por alguna razón no teníamos header detectado antes
+            if header is None:
+                header = "\t".join(cols)
+                new_lines.insert(0, header)
+            continue
+
+        # Si es la misma imagen y el trained coincide o está vacío → descartar fila vieja
+        if imagen0 == imagen and (trained0 == trained or trained0 == "" or trained0 is None):
+            # NO agregamos esta línea; será reemplazada por la nueva
+            continue
+
+        # En cualquier otro caso, preservamos la línea (ya limpia a 8 cols)
+        new_lines.append("\t".join(cols))
+
+    # ---------- 5) Añadir la NUEVA línea con modelo+trained ----------
+    nueva_linea = f"{modelo}\t{trained}\t{imagen}\t{s1_c}\t{s1_r}\t{s2_c}\t{p1_c}\t{p2_c}"
+    new_lines.append(nueva_linea)
+
+    # ---------- 6) Reescribir el archivo COMPLETO ----------
+    try:
+        with open(path_res2, "w", encoding="utf-8") as f:
+            for i, l in enumerate(new_lines):
+                if i > 0:
+                    f.write("\n")
+                f.write(l)
+        return jsonify({"ok": True})
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+        
 # ------- Fin Proceso en lote -------
 
 # ------- Prepara entrenamiento -------
@@ -218,6 +355,8 @@ def p_entrena():
         "show_line_img": False,
         "orig_name": "",
         "page_base": "",
+        "prueba_on": False,          # <- ya estaba
+        "editor": "qt-box-editor",  # <- NUEVO: editor por defecto
     }
 
     models = prepare_models(MODELS_DIR)
@@ -228,6 +367,14 @@ def p_entrena():
         action = request.form.get("action", "")
         selected_model = request.form.get("modelo", selected_model)
 
+        # Leer editor (combo superior) y conservarlo
+        editor_sel = (request.form.get("editor") or ui["editor"] or "jTessBoxEditor").strip()
+        ui["editor"] = editor_sel
+
+        # Nuevo: leer radio "prueba"
+        prueba_val = (request.form.get("prueba") or "No").strip()
+        ui["prueba_on"] = (prueba_val.lower() == "si")
+
         if action == "check":
             result = handle_check_action(
                 file=request.files.get("infile"),
@@ -236,34 +383,88 @@ def p_entrena():
                 uploads_dir=UPLOAD_DIR,
                 images_dir=IMAGES_DIR,
                 imagesp_dir=IMAGESP_DIR,
-                work_dir=WORK_DIR
+                work_dir=WORK_DIR,
+                test_mode=ui["prueba_on"],     # <- NUEVO
             )
             ui.update(result)
 
         elif action == "split":
             psm = int(request.form.get("psm", "6") or "6")
             page_base = (request.form.get("page_base") or "").strip()
-            result = handle_split_action(
-                page_base=page_base,
-                psm=psm,
-                images_dir=IMAGES_DIR,
-                imagesp_dir=IMAGESP_DIR,
-                work_dir=WORK_DIR
-            )
-            ui.update(result)
-            ui["orig_name"] = (request.form.get("orig_name") or "").strip()
+            orig_name = (request.form.get("orig_name") or "").strip()
+
+            prueba_val = (request.form.get("prueba") or "No").strip()
+            ui["prueba_on"] = (prueba_val.lower() == "si")
+
+            # ============================
+            # NUEVO: enderezar_imagen() y
+            #        releer la imagen corregida
+            # ============================
+            puede_dividir = True
+
+            if not orig_name:
+                ui["message"] = "[ERROR] No se recibió el nombre del archivo original para enderezar."
+                puede_dividir = False
+            else:
+                # Ruta al .tif tal como se guardó desde el file "infile"
+                path_tif = os.path.join(UPLOAD_DIR, orig_name)
+
+                try:
+                    # 1) Enderezar la imagen subida
+                    ang_or, ang_li, corregido = enderezar_imagen(path_tif)
+
+                    # Debe devolver necesariamente 0 ó 1 en 'corregido'
+                    if corregido not in (0, 1):
+                        ui["message"] = "[ERROR] El procedimiento enderezar_imagen devolvió un valor inválido en 'corregido'."
+                        puede_dividir = False
+                    else:
+                        # 2) Releer (obligatoriamente) la imagen corregida
+                        #    y copiarla a static/imagesp/{page_base}.tif,
+                        #    que es la que usará handle_split_action.
+                        try:
+                            if not page_base:
+                                # Si por alguna razón no hay base, la derivamos del nombre del archivo
+                                page_base = os.path.splitext(orig_name)[0]
+
+                            dest_tif = os.path.join(IMAGESP_DIR, f"{page_base}.tif")
+                            shutil.copy2(path_tif, dest_tif)
+                        except Exception as e_copy:
+                            ui["message"] = f"[ERROR] Fallo al preparar la imagen corregida para la división de líneas: {e_copy}"
+                            puede_dividir = False
+
+                except Exception as e:
+                    ui["message"] = f"[ERROR] Fallo al enderezar la imagen: {e}"
+                    puede_dividir = False
+
+            # Solo si se pudo enderezar y copiar la imagen corregida, se divide en líneas
+            if puede_dividir:
+                result = handle_split_action(
+                    page_base=page_base,
+                    psm=psm,
+                    images_dir=IMAGES_DIR,
+                    imagesp_dir=IMAGESP_DIR,
+                    work_dir=WORK_DIR
+                )
+                ui.update(result)
+            else:
+                # No se hace la división; se muestra el mensaje de error
+                ui["show_psm_stage"] = False
+
+            ui["orig_name"] = orig_name
             ui["page_base"] = page_base
             ui["psm"] = psm
 
-        elif action == "reprocess":  # Reprocesar usando la ÚLTIMA imagesp/*.tif
+        elif action == "reprocess":
             psm = int(request.form.get("psm", "6") or "6")
+            prueba_val = (request.form.get("prueba") or "No").strip()
+            ui["prueba_on"] = (prueba_val.lower() == "si")
+
             result = handle_reprocess_action(
                 psm=psm,
                 imagesp_dir=IMAGESP_DIR,
                 work_dir=WORK_DIR
             )
             ui.update(result)
-            # actualizar base derivada desde el último imagesp
             ui["page_base"] = result.get("derived_page_base", ui["page_base"])
             ui["psm"] = psm
 
@@ -272,6 +473,9 @@ def p_entrena():
             prev_gt = (request.form.get("current_gt") or "").strip()
             new_gt  = (request.form.get("gt_file") or "").strip()
             prev_text = request.form.get("gt_text", "")
+            prueba_val = (request.form.get("prueba") or "No").strip()
+            ui["prueba_on"] = (prueba_val.lower() == "si")
+
             result = handle_change_gt_action(
                 page_base=page_base,
                 prev_gt=prev_gt,
@@ -287,82 +491,196 @@ def p_entrena():
             page_base = (request.form.get("page_base") or "").strip()
             selected_gt = (request.form.get("current_gt") or "").strip()
             raw_text = request.form.get("gt_text", "")
+
+            prueba_val = (request.form.get("prueba") or "No").strip()
+            ui["prueba_on"] = (prueba_val.lower() == "si")
+
+            # IMPORTANTE:
+            # - Si prueba_on=True => mover a imagesp/
+            # - Si prueba_on=False => mover a images/
+            target_dir = IMAGESP_DIR if ui["prueba_on"] else IMAGES_DIR
+
             result = handle_finish_edit_action(
                 page_base=page_base,
                 selected_gt=selected_gt,
                 raw_text=raw_text,
                 work_dir=WORK_DIR,
-                images_dir=IMAGES_DIR
+                target_images_dir=target_dir
             )
             ui.update(result)
-            ui["orig_name"] = ""                # limpiar Frame 3
+            ui["orig_name"] = ""
             ui["page_base"] = page_base
 
-    # Mostrar botón "Reprocesar" si existen líneas (L{base}_????) completas en images/
+    # Botón "Reprocesar": igual que antes
     show_reprocess_button = exists_line_triplets_for_base(IMAGES_DIR, ui["page_base"])
 
     return render_template(
         "p_entrena.html",
         app_data=app_data,
-        model_options=model_options, selected_model=selected_model,
+        model_options=model_options,
+        selected_model=selected_model,
         show_reprocess_button=show_reprocess_button,
         **ui
     )
+
+def _generar_box(tif_path, images_dir, stem, psm_val, gt_name=None):
+    """
+    Intenta generar .box con Tesseract (lstmbox).
+    Si queda vacío y hay gt_name, genera un .box dummy a partir del .gt.txt.
+    """
+    images_dir = Path(images_dir)
+    tif_path = Path(tif_path)
+
+    if not tif_path.exists():
+        raise RuntimeError("No se encontró la imagen .tif/.tiff para generar el .box.")
+
+    # Comando Tesseract (igual que si lo llamaras a mano)
+    cmd = [
+        TESSERACT_EXE,
+        str(tif_path),
+        str(images_dir / stem),
+        "--psm", str(psm_val),
+        "-l", "spa",          # cambia a 'spa_palm' si ése es tu modelo principal
+        "lstmbox",
+    ]
+
+    # Ejecutar Tesseract y capturar salida
+    proc = subprocess.run(
+        cmd,
+        check=True,
+        capture_output=True,
+        text=True
+    )
+
+    box_path = images_dir / (stem + ".box")
+    contenido = ""
+    if box_path.exists():
+        with open(box_path, "r", encoding="utf-8", errors="ignore") as f:
+            contenido = f.read().strip()
+
+    # Si Tesseract no generó nada, usar fallback basado en .gt.txt
+    if not contenido and gt_name:
+        _generar_box_dummy_desde_gt(stem, images_dir, gt_name)
+
+def _generar_box_dummy_desde_gt(stem, images_dir, gt_name):
+    """
+    Si Tesseract no genera contenido en el .box, construye un .box
+    con una línea por cada carácter del .gt.txt, repartiendo la línea
+    sobre todo el ancho de la imagen.
+
+    Formato: <car> left bottom right top 0
+    """
+    images_dir = Path(images_dir)
+    tif_path = images_dir / (stem + ".tif")
+    gt_path = images_dir / gt_name
+
+    if not tif_path.exists() or not gt_path.exists():
+        return  # no podemos generar nada
+
+    # Leer texto del .gt.txt (usamos solo la primera línea)
+    with open(gt_path, "r", encoding="utf-8", errors="ignore") as f:
+        text = f.read().strip("\r\n")
+
+    if not text:
+        return  # texto vacío, nada que hacer
+
+    # Tamaño de imagen
+    with Image.open(tif_path) as im:
+        w, h = im.size
+
+    n = len(text)
+    if n == 0:
+        return
+
+    # Repartir el ancho en n segmentos
+    dx = max(w // n, 1)
+    x0 = 0
+    lines = []
+
+    for ch in text:
+        x1 = min(x0 + dx, w - 1)
+        left = x0
+        right = x1
+        bottom = 0
+        top = h - 1
+        # Una fila por carácter
+        lines.append(f"{ch} {left} {bottom} {right} {top} 0")
+        x0 = x1
+        break
+
+    box_path = images_dir / (stem + ".box")
+    with open(box_path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
 
 # ---- Lanzar jTessBoxEditor sin bloquear la UI ----
 # ---- Regenerar .box siguiendo reglas y lanzar jTessBoxEditor ----
 # ---- Crear / sobrescribir .box al pulsar "Edita" y lanzar jTessBoxEditor ----
 @app.route("/jtessboxeditor", methods=["POST"])
 def jtessboxeditor():
-    """
-    Reglas:
-    - Si existe {stem}.box:
-        * Nunca se elimina.
-        * regen_box == False -> NO regenerar; abrir jTessBoxEditor (el usuario puede sobrescribir al guardar).
-        * regen_box == True  -> regenerar con tesseract (sobrescribe) y luego abrir jTessBoxEditor.
-    - Si NO existe {stem}.box y se pulsa 'Edita...' -> generar con tesseract y luego abrir jTessBoxEditor.
-    - En ningún otro caso se regenera.
-    """
     try:
         data = request.get_json(force=True) or {}
         selected_gt = (data.get("selected_gt") or "").strip()
         regen_box   = bool(data.get("regen_box"))
-        psm_val     = int(str(data.get("psm") or "6")) if str(data.get("psm") or "").isdigit() else 6
+        psm_raw     = str(data.get("psm") or "6")
+        editor_name = (data.get("editor") or "jTessBoxEditor").strip()
+
+        try:
+            psm_val = int(psm_raw)
+        except ValueError:
+            psm_val = 6
 
         if not selected_gt or not selected_gt.endswith(".gt.txt"):
             return jsonify({"error": "Parámetro 'selected_gt' inválido."}), 400
 
-        images_dir = BASE_DIR / 'static' / 'images'
+        # nom_gt = antes del primer punto, por ejemplo Lpalm_01_01
+        nom_gt = selected_gt.split(".", 1)[0]
+
+        images_dir = BASE_DIR / "static" / "images"
         images_dir.mkdir(parents=True, exist_ok=True)
 
-        stem = selected_gt[:-7]  # quita ".gt.txt"
-        box_path = images_dir / f"{stem}.box"
-
-        # Localiza el TIFF asociado
+        # Localiza TIFF asociado en static/images
         tif_path = None
         for ext in (".tif", ".tiff", ".TIF", ".TIFF"):
-            cand = images_dir / f"{stem}{ext}"
+            cand = images_dir / f"{nom_gt}{ext}"
             if cand.exists():
                 tif_path = cand
                 break
 
-        # --- Lógica de (no) regeneración del .box ---
-        if box_path.exists():
-            if regen_box and tif_path is not None:
-                subprocess.run(
-                    ["tesseract", str(tif_path), str(images_dir / stem), "--psm", str(psm_val), "lstmbox"],
-                    check=True
-                )
-        else:
-            if tif_path is not None:
-                subprocess.run(
-                    ["tesseract", str(tif_path), str(images_dir / stem), "--psm", str(psm_val), "lstmbox"],
-                    check=True
-                )
-            # Si no hay TIFF, no se puede generar; igual intentamos abrir el editor
+        stem = nom_gt
+        box_path = images_dir / f"{stem}.box"
 
-        # --- Localiza el JAR de jTessBoxEditor ---
-        # Prioridad: var de entorno -> carpeta del proyecto -> carpeta padre (tu ruta original ..\jTessBoxEditor\)
+        # 1) Si NO existe .box -> SIEMPRE generarlo (Tesseract + fallback)
+        if not box_path.exists():
+            _generar_box(tif_path, images_dir, stem, psm_val, gt_name=selected_gt)
+
+        # ================== CASO: qt-box-editor ==================
+        if editor_name == "qt-box-editor":
+            if not tif_path:
+                return jsonify({
+                    "error": f"No se encontró imagen .tif para '{nom_gt}' en static/images."
+                }), 500
+
+            if not sys.platform.startswith("win"):
+                return jsonify({"error": "qt-box-editor solo está configurado para Windows."}), 500
+
+            cmd = [
+                r"..\qt-box-editor\qt-box-editor",
+                os.path.join("static", "images", nom_gt + ".tif"),
+            ]
+
+            subprocess.Popen(
+                cmd,
+                cwd=str(BASE_DIR),
+                close_fds=True
+            )
+            return ("", 204)
+
+        # ================== CASO: jTessBoxEditor ==================
+        # 2) Si existe .box y marcaste "Regenera box" -> volver a generar
+        if box_path.exists() and regen_box:
+            _generar_box(tif_path, images_dir, stem, psm_val, gt_name=selected_gt)
+
+        # Localiza jTessBoxEditor.jar
         jar_candidates = []
         env_jar = os.environ.get("JTESSBOXEDITOR_JAR")
         if env_jar:
@@ -370,7 +688,7 @@ def jtessboxeditor():
 
         jar_candidates.extend([
             BASE_DIR / "jTessBoxEditor" / "jTessBoxEditor.jar",
-            (BASE_DIR.parent / "jTessBoxEditor" / "jTessBoxEditor.jar")
+            BASE_DIR.parent / "jTessBoxEditor" / "jTessBoxEditor.jar"
         ])
 
         jar_path = None
@@ -382,47 +700,32 @@ def jtessboxeditor():
         if not jar_path:
             return jsonify({
                 "error": "No se encontró jTessBoxEditor.jar.",
-                "buscado_en": [str(p) for p in jar_candidates],
-                "solucion": "Coloca el JAR en una de las rutas anteriores o define JTESSBOXEDITOR_JAR con la ruta absoluta."
+                "buscado_en": [str(p) for p in jar_candidates]
             }), 500
 
-        # --- Lanza el JAR de manera no bloqueante y robusta ---
         if sys.platform.startswith("win"):
-            # 1) Si hay asociación de .jar -> abrir directamente
             try:
-                os.startfile(str(jar_path))  # abre con la asociación del sistema
+                os.startfile(str(jar_path))
                 return ("", 204)
             except OSError:
-                pass  # seguimos con java/javaw
+                pass
 
-            # 2) Intentar con javaw (sin consola) o java del PATH
             javaw = shutil.which("javaw") or shutil.which("java")
             if not javaw:
                 return jsonify({
-                    "error": "No se encontró 'java' ni 'javaw' en PATH y no hay asociación .jar para abrir el editor.",
-                    "jar_path": str(jar_path),
-                    "solucion": "Instala Java y agrega 'java' al PATH o asocia .jar a Java. Alternativamente, define JTESSBOXEDITOR_JAR."
+                    "error": "No se encontró 'java' ni 'javaw' en PATH y no hay asociación .jar."
                 }), 500
 
-            DETACHED_PROCESS   = 0x00000008
-            CREATE_NEW_CONSOLE = 0x00000010
             subprocess.Popen(
                 [javaw, "-jar", str(jar_path)],
                 cwd=str(jar_path.parent),
-                creationflags=DETACHED_PROCESS | CREATE_NEW_CONSOLE,
                 close_fds=True
             )
             return ("", 204)
-
         else:
-            # Linux / macOS -> necesita java en PATH
             java = shutil.which("java")
             if not java:
-                return jsonify({
-                    "error": "No se encontró 'java' en PATH.",
-                    "jar_path": str(jar_path),
-                    "solucion": "Instala Java o agrega 'java' al PATH, o lanza manualmente: java -jar <jar_path>"
-                }), 500
+                return jsonify({"error": "No se encontró 'java' en PATH."}), 500
 
             subprocess.Popen(
                 [java, "-jar", str(jar_path)],
@@ -435,6 +738,142 @@ def jtessboxeditor():
         return jsonify({"error": f"Fallo ejecutando tesseract (lstmbox): {e}"}), 500
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+
+@app.route("/procesar_box", methods=["POST"])
+def procesar_box_route():
+    """
+    Llama a genera_box.procesar_box(nom_gt, images_dir) y devuelve el dict como JSON.
+    - nom_gt = selected_gt (nombre del .gt.txt elegido en el combo gt_file)
+    - images_dir = static/images
+    """
+    try:
+        data = request.get_json(force=True) or {}
+        selected_gt = (data.get("selected_gt") or "").strip()
+
+        if not selected_gt:
+            return jsonify({"error": "Parámetro 'selected_gt' inválido."}), 400
+
+        images_dir = os.path.join(BASE_DIR, "static", "images")
+        resultado = procesar_box(selected_gt, images_dir)
+
+        # resultado ya es un diccionario con: cant_c, cant_f, est, est1, msg, etc.
+        return jsonify(resultado)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+@app.route("/editabox_txt", methods=["POST"])
+def editabox_txt():
+    """
+    Abre static\\images\\{nom_gt}.box en Notepad, donde:
+    - selected_gt es algo como Lxxx_yy.gt.txt
+    - nom_gt = selected_gt.split('.')[0]
+    Solo funciona en Windows (notepad).
+    """
+    try:
+        data = request.get_json(force=True) or {}
+        selected_gt = (data.get("selected_gt") or "").strip()
+        if not selected_gt or not selected_gt.endswith(".gt.txt"):
+            return jsonify({"error": "Parámetro 'selected_gt' inválido."}), 400
+
+        nom_gt = selected_gt.split(".")[0]
+        images_dir = BASE_DIR / "static" / "images"
+        box_path = images_dir / (nom_gt + ".box")
+
+        if not box_path.exists():
+            return jsonify({
+                "error": f"No existe el archivo .box para '{nom_gt}' en static/images."
+            }), 404
+
+        if not sys.platform.startswith("win"):
+            return jsonify({
+                "error": "El comando 'notepad' solo está disponible en Windows."
+            }), 500
+
+        subprocess.Popen(["notepad", str(box_path)], close_fds=True)
+        return ("", 204)
+
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+
+@app.route("/entrenar/progress", methods=["GET"])
+def entrenar_progress():
+    # Devuelve {"running": bool, "progress": 0..100}
+    return jsonify(get_progress_json())
+
+@app.route("/entrenar/reinic", methods=["POST"])
+def entrenar_reinic():
+    # Elimina archivos de:
+    #   static/ground-truth/
+    #   static/output/
+    #   static/traineddata_parts/
+    try:
+        clear_train_dirs()
+        # Opcional: también resetea el estado en memoria para que f1 quede limpio
+        reset_for_new_image()
+        return jsonify({"ok": True})
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+@app.route("/entrenar/resultados")
+def entrenar_resultados():
+    """
+    Lee static/estadistica/result y arma una lista de filas
+    con: itera, cant_arch, BCER, BWER, tiempo, fecha.
+    """
+    path = os.path.join(ESTAD_DIR, "result")
+    filas = []
+
+    if os.path.exists(path):
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    # Cada línea es tipo:
+                    # tipo=..., psm=..., itera=..., BCER=..., BWER=..., skip-ratio=...,
+                    # cant_arch=..., tiempo=..., fecha=...
+                    partes = {}
+                    for trozo in line.split(","):
+                        trozo = trozo.strip()
+                        if "=" in trozo:
+                            k, v = trozo.split("=", 1)
+                            partes[k.strip()] = v.strip()
+                    filas.append({
+                        "itera":      partes.get("itera", ""),
+                        "cant_arch":  partes.get("cant_arch", ""),
+                        "BCER":       partes.get("BCER", ""),
+                        "BWER":       partes.get("BWER", ""),
+                        "skip_ratio": partes.get("skip-ratio", ""),
+                        "tiempo":     partes.get("tiempo", ""),
+                        "fecha":      partes.get("fecha", ""),
+                    })
+        except Exception as e:
+            # En caso de error, se muestra tabla vacía con mensaje en la plantilla
+            filas = []
+
+    return render_template("entrenar_resultados.html", filas=filas)
+
+@app.route("/proceso/compara_gt", methods=["GET"])
+def compara_gt_view():
+    """
+    Muestra la evaluación de .box en emerge_gt.html
+
+    - Si nom_arch viene vacío o no se envía: procesa todos los .box de IMAGES_DIR.
+    - Si nom_arch viene, por ejemplo 'palm_0122.tif':
+      compara_gt leerá static/images/Lpalm_0122_*.box
+    """
+    nom_arch = (request.args.get("nom_arch") or "").strip()
+
+    if nom_arch:
+        resultados = compara_gt(nom_arch=nom_arch, images_dir=IMAGES_DIR)
+    else:
+        resultados = compara_gt(nom_arch=None, images_dir=IMAGES_DIR)
+
+    return render_template("emerge_gt.html", resultados=resultados)
+
 
 # ------------------ Fin prepara entrenamiento ------------------
 

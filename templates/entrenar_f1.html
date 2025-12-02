@@ -37,6 +37,117 @@
       <input type="number" id="itera" name="itera" min="1" step="1" value="{{ itera or 400 }}">
     </td>
   </tr>
+
+  <!-- Progreso + Botón R + Reiniciar -->
+  <tr>
+    <td align="left">
+      <!-- Botón R, alineado a la izquierda, antes de la etiqueta Progreso -->
+      <input type="button" id="btn_res" name="btn_res" value="R"
+             onclick="mostrarResultados()"
+             style="margin-right:4px; width:24px;">
+      <b>Progreso:</b>
+    </td>
+    <td>
+      <span id="spinner" style="display:inline-block;width:20px;text-align:center;">⏳</span>
+      <progress id="bar" value="0" max="100" style="width:65%;vertical-align:middle;"></progress>
+      <span id="pct">0%</span>
+
+      <input type="button" id="reinic" name="reinic" value="Reiniciar"
+             onclick="reiniciar()" style="float:right;">
+    </td>
+  </tr>
 </table>
+
+<script type="text/javascript">
+  // ===== Spinner (texto) =====
+  var framesChars = ["⠋","⠙","⠹","⠸","⠼","⠴","⠦","⠧","⠇","⠏"];
+  var spinIdx = 0, spinTimer = null, pollTimer = null;
+
+  function _setSpinnerChar(ch){ var s=document.getElementById('spinner'); if(s){ s.textContent=ch; } }
+  function _startSpinner(){
+    _stopSpinner();
+    spinTimer = setInterval(function(){
+      spinIdx = (spinIdx+1)%framesChars.length;
+      _setSpinnerChar(framesChars[spinIdx]);
+    }, 120);
+  }
+  function _stopSpinner(){
+    if(spinTimer){ clearInterval(spinTimer); spinTimer=null; }
+    _setSpinnerChar("✓");
+  }
+
+  function _setRunningUI(running){
+    var btn = document.getElementById('reinic');
+    if (btn) btn.disabled = !!running;
+    if (running) _startSpinner(); else _stopSpinner();
+  }
+
+  function _setBar(p){
+    var b=document.getElementById('bar'); if(b){ b.value = Math.max(0, Math.min(100, parseInt(p||0))); }
+    var t=document.getElementById('pct'); if(t){ t.textContent = (parseInt(p||0))+"%"; }
+  }
+
+  function _pollOnce(){
+    fetch('/entrenar/progress').then(r=>r.json()).then(j=>{
+      _setBar(j.progress||0);
+      _setRunningUI(!!j.running);
+      if(!j.running && (j.progress||0)>=100){ if(pollTimer){ clearInterval(pollTimer); pollTimer=null; } }
+    }).catch(function(){});
+  }
+
+  // ==== API pública del frame f1 ====
+  function startProgress(){
+    _setRunningUI(true);
+    _setBar(1);
+    if (pollTimer) { clearInterval(pollTimer); }
+    pollTimer = setInterval(_pollOnce, 500);
+    _pollOnce(); // primer ping inmediato
+  }
+  function stopProgress(){
+    if (pollTimer) { clearInterval(pollTimer); pollTimer=null; }
+    _setRunningUI(false);
+    _setBar(100);
+  }
+  window.startProgress = startProgress;
+  window.stopProgress  = stopProgress;
+
+  // Mostrar resultados en overlay GLOBAL (fuera del frame 1)
+  function mostrarResultados(){
+    try {
+      if (top && top.mostrarResultadosGlobal) {
+        top.mostrarResultadosGlobal();
+      }
+    } catch(e) {}
+  }
+
+  // Reiniciar (limpia dirs pedidas)
+  function reiniciar(){
+    var btn = document.getElementById('reinic');
+    if(btn && btn.disabled) return;
+    fetch('/entrenar/reinic',{method:'POST'}).then(r=>r.json()).then(j=>{
+      try {
+        var fp=document.getElementById('file_picker'); if(fp) fp.value='';
+        var v0=document.getElementById('var0'); if(v0) v0.value='';
+        var v1=document.getElementById('var1'); if(v1) v1.value='';
+        var it=document.getElementById('itera'); if(it) it.value='{{ itera or 400 }}';
+        _stopSpinner(); _setBar(0);
+
+        // Intentar cerrar overlay global de resultados al reiniciar
+        try {
+          if (top && top.cerrarResultadosGlobal) {
+            top.cerrarResultadosGlobal();
+          }
+        } catch(e) {}
+      }catch(e){}
+      // refrescar otros frames como ya haces en tu reset_done
+      try{ if(top && top.frames && top.frames['f2']) top.frames['f2'].location.reload(); }catch(e){}
+      try{ if(top && top.frames && top.frames['f3']) top.frames['f3'].location.reload(); }catch(e){}
+      try{ if(top && top.frames && top.frames['f4']) top.frames['f4'].location.reload(); }catch(e){}
+      try{ if(top && top.frames && top.frames['f5']) top.frames['f5'].location.reload(); }catch(e){}
+      try{ if(top && top.frames && top.frames['f6']) top.frames['f6'].location.reload(); }catch(e){}
+      try{ if(top && top.frames && top.frames['f2_exec']) top.frames['f2_exec'].location.href='/entrenar/f2/exec'; }catch(e){}
+    }).catch(function(){});
+  }
+</script>
 </body>
 </html>

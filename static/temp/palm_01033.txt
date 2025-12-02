@@ -1,0 +1,10 @@
+PALABRAS CLAVE (TF-IDF):
+esposa, hijos, dictamen
+
+AVL PRE-ORDER:
+esposa, dictamen, hijos
+
+AÑO DETECTADO: (ninguno)
+
+REMITENTE(S): Antonio Alcantarillas Lopez
+DESTINATARIO(S): Tato Anat

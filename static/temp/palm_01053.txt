@@ -1,0 +1,10 @@
+PALABRAS CLAVE (TF-IDF):
+sr, dictamen, asociacion
+
+AVL PRE-ORDER:
+dictamen, asociacion, sr
+
+AÑO DETECTADO: (ninguno)
+
+REMITENTE(S): (ninguno)
+DESTINATARIO(S): Presidente

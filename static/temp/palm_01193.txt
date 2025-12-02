@@ -1,0 +1,10 @@
+PALABRAS CLAVE (TF-IDF):
+oporto, expediente, habia
+
+AVL PRE-ORDER:
+habia, expediente, oporto
+
+AÑO DETECTADO: (ninguno)
+
+REMITENTE(S): (ninguno)
+DESTINATARIO(S): Duron

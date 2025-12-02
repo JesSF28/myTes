@@ -52,11 +52,49 @@
       </table>
     </td>
   </tr>
-</table>
+ </table>
+
+ <!-- Overlay EMERGENTE global para entrenar_resultados.html -->
+ <div id="overlay_resultados"
+      style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background-color:#00000030;">
+   <table width="100%" height="100%" border="0" cellspacing="0" cellpadding="0">
+     <tr>
+       <td align="center" valign="middle">
+         <table border="1" cellspacing="0" cellpadding="2" bgcolor="#FFFFFF">
+           <tr>
+             <td align="right">
+               <input type="button" value="Cerrar" onclick="cerrarResultadosGlobal()">
+             </td>
+           </tr>
+           <tr>
+             <td>
+               <!-- Ancho adecuado a la tabla; altura ~10 filas; scroll vertical -->
+               <iframe id="ifrResultadosGlobal" name="ifrResultadosGlobal"
+                       width="750" height="260" frameborder="1" scrolling="yes"></iframe>
+             </td>
+           </tr>
+         </table>
+       </td>
+     </tr>
+   </table>
+ </div>
+
+ <script type="text/javascript">
+   // Mostrar resultados en overlay global (desde cualquier frame)
+   function mostrarResultadosGlobal(){
+     var ov  = document.getElementById('overlay_resultados');
+     var ifr = document.getElementById('ifrResultadosGlobal');
+     if (!ov || !ifr) return;
+     ov.style.display = '';
+     ifr.src = '/entrenar/resultados';
+   }
+
+   // Cerrar overlay global
+   function cerrarResultadosGlobal(){
+     var ov  = document.getElementById('overlay_resultados');
+     var ifr = document.getElementById('ifrResultadosGlobal');
+     if (ov)  ov.style.display = 'none';
+     if (ifr) ifr.src = 'about:blank';
+   }
+ </script>
 {% endblock %}
-
-
-
-
-
-

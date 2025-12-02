@@ -5,7 +5,7 @@ Herramientas para:
 - Subir imagen y convertir a .tif (uploads/)
 - Ejecutar modelo (utils.<nombre> o alias) y guardar resultado (imagesp/)
 - Dividir líneas con Tesseract TSV (salida en imagest/)
-- Editor de .gt.txt y traslado de (solo) .gt.txt + .tif/.tiff a images/
+- Editor de .gt.txt y traslado de (solo) .gt.txt + .tif/.tiff a images/ o imagesp/
 - Reprocesado desde la ÚLTIMA imagesp/*.tif
 
 NOTA IMPORTANTE:
@@ -18,6 +18,7 @@ import os
 import csv
 import re
 import io
+import sys
 import shutil
 import subprocess
 import importlib
@@ -271,15 +272,14 @@ def exists_line_triplets_for_base(images_dir: str, base_name: str) -> bool:
     """
     Devuelve True si existe AL MENOS un trío completo para alguna línea:
       L{base}_????.gt.txt + L{base}_????.box + L{base}_????.tif (o .tiff)
+    (Por política actual, no exigimos .box para retorno True; basta con la imagen)
     """
     if not base_name:
         return False
     p = Path(images_dir)
     for gt in p.glob(f"L{base_name}_*.gt.txt"):
         stem = gt.name[:-7]
-        box_ok = (p / (stem + ".box")).exists()
         tif_ok = any((p / (stem + ext)).exists() for ext in (".tif", ".tiff", ".TIF", ".TIFF"))
-#        if box_ok and tif_ok:
         if tif_ok:
             return True
     return False
@@ -371,9 +371,7 @@ def triplet_exists_for_gt(work_dir: str, gt_basename: str) -> bool:
     if not gt_path.exists():
         return False
     stem = gt_basename[:-7]
-    box_ok = (p / (stem + ".box")).exists()
     tif_ok = any((p / (stem + ext)).exists() for ext in (".tif", ".tiff", ".TIF", ".TIFF"))
-#    return box_ok and tif_ok
     return tif_ok
 
 
@@ -415,7 +413,7 @@ def _resolve_model_callable(model_name: str):
     except Exception:
         pass
 
-    # alias directos: prp1/prp2/prp4.<model_name> o <model_name> dentro del alias
+    # alias directos
     for short, full in alias.items():
         try:
             mod = importlib.import_module(full)
@@ -503,13 +501,14 @@ def handle_check_action(
     images_dir: str,
     imagesp_dir: str,
     work_dir: str,
+    test_mode: bool = False,
 ) -> Dict[str, Any]:
     """
     - Limpia imagest/
     - Guarda uploads/{stem}.tif
     - Si hay modelo y no es 'Ninguno' => <modelo> -> imagesp/{stem}.tif
     - Si 'Ninguno' o falla => guarda original en imagesp/{stem}.tif
-    - Si hay líneas de esa base en images/, las copia a imagest/ y pasa a editor
+    - Si hay líneas de esa base, copia desde images/ (normal) o imagesp/ (modo prueba) a imagest/ y pasa a editor
     """
     state = {
         "message": "",
@@ -561,10 +560,12 @@ def handle_check_action(
         if not state["message"]:
             state["message"] = f"Se usó la imagen original. Guardada en imagesp/{original_base}.tif."
 
-    if exists_lines_for_base(images_dir, original_base):
+    # Elegir de dónde copiar líneas existentes: images/ (normal) o imagesp/ (modo prueba)
+    source_lines_dir = imagesp_dir if test_mode else images_dir
+    if exists_lines_for_base(source_lines_dir, original_base):
         clear_work_for_base(work_dir, original_base)
-        copy_matching_to_work(original_base, images_dir, work_dir)
-        msg2 = f" Se encontraron líneas previas para '{original_base}'. Copiadas a carpeta de trabajo."
+        copy_matching_to_work(original_base, source_lines_dir, work_dir)
+        msg2 = f" Se encontraron líneas previas para '{original_base}' en {'imagesp' if test_mode else 'images'}. Copiadas a carpeta de trabajo."
         state["message"] = (state["message"] + msg2) if state["message"] else msg2
         selected_gt, gt_files = default_selected_gt_for_base(work_dir, original_base)
         state["selected_gt"] = selected_gt
@@ -693,8 +694,8 @@ def handle_change_gt_action(
 # ---- Mover .gt.txt y .tif/.tiff SIN tocar .box (para "Fin de edicion") ----
 def move_all_triplets_for_base(work_dir: str, dst_dir: str, base_name: str, skip_box: bool = True) -> List[str]:
     """
-    Copia desde imagest/ hacia images/ los pares/tríos que coincidan con L{base}_????.
-    - Si skip_box=True (por defecto aquí), NO copia ni elimina los .box (no los toca).
+    Copia desde imagest/ hacia destino (images/ o imagesp/) los pares/tríos que coincidan con L{base}_????.
+    - Si skip_box=True, NO copia ni elimina los .box (no los toca).
     - Siempre copia .gt.txt y .tif/.tiff/.TIF/.TIFF existentes.
     - Elimina del work_dir SOLO los archivos que sí copió (los .box quedan intactos).
     """
@@ -732,10 +733,10 @@ def handle_finish_edit_action(
     selected_gt: str,
     raw_text: str,
     work_dir: str,
-    images_dir: str
+    target_images_dir: str  # destino: images/ (normal) o imagesp/ (modo prueba)
 ) -> Dict[str, Any]:
     """
-    Finaliza la edición: guarda texto y mueve a images/ SIN tocar archivos .box.
+    Finaliza la edición: guarda texto y mueve a destino SIN tocar archivos .box.
     - No crea, no regenera, no copia ni elimina .box.
     """
     state = {
@@ -766,11 +767,8 @@ def handle_finish_edit_action(
         # Guarda el texto editado (no toca .box)
         editar_texto(work_dir, selected_gt, raw_text)
 
-        # Mueve .gt.txt y .tif/.tiff a images/ SIN .box
-        moved_names = move_all_triplets_for_base(work_dir, images_dir, page_base, skip_box=True)
-
-        # No borrar la carpeta de trabajo completa: podría contener .box (no debemos tocarlos)
-        # Dejar como está para no afectar .box ni otros archivos
+        # Mueve .gt.txt y .tif/.tiff a destino (images/ o imagesp/) SIN .box
+        moved_names = move_all_triplets_for_base(work_dir, target_images_dir, page_base, skip_box=True)
 
         state["message"] = "Fin_edicion" if moved_names else "No se encontraron archivos para mover."
         state["gt_files"] = []
@@ -780,7 +778,6 @@ def handle_finish_edit_action(
         state["selected_img"] = ""
         state["show_line_img"] = False
 
-        # IMPORTANTE: No crear, no regenerar, no copiar ni eliminar .box.
     except Exception as e:
         state["message"] = f"[ERROR] {str(e)}"
         state["gt_text"] = read_gt_text(work_dir, selected_gt) if selected_gt else ""

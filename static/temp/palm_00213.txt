@@ -1,0 +1,10 @@
+PALABRAS CLAVE (TF-IDF):
+garcia, sensores, corona
+
+AVL PRE-ORDER:
+garcia, corona, sensores
+
+AÑO DETECTADO: (ninguno)
+
+REMITENTE(S): (ninguno)
+DESTINATARIO(S): Presidente, Corona

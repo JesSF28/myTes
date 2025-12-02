@@ -1,0 +1,23 @@
+Considerando:
+lote.html
+proceso_vol.py
+
+El codigo respectivo:
+lote.html
+proceso_vol.py
+
+Mantener rigurosamente funcionalidad, sin CSS, modificar para:
+1. Reubicar frame 1 y frame 2 en la fila 1 
+2. Reubicar frame 3 y frame 4 en la fila 2, igualar altura de frame 3 
+   a la altura del frame 4
+3. Crear frame 8 y exhibir el texto de variable cad2 (Concatenado GT)
+4. Reubicar frame 5, frame 6 y frame 8 en la fila 3, el ancho de los 3 frames equivalentes y:
+   - Aumentar la altura de los frames 5 y 6 en 300% e igual altura de frame 8
+   - Reducir tamaño de letra de texto en todos los frames para que se exhiba mejor
+5. Reubicar box1.innerHTML, para se exhiba debajo de frame 5
+6. Reubicar box2.innerHTML, para se exhiba debajo de frame 6
+7. Reubicar frame 7 en fila 4, con un ancho de 50% de pantalla sin modificar altura
+
+Generar codigo adecuado y eficiente
+
+

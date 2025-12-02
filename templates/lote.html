@@ -4,10 +4,12 @@
 
 <h1>Descarga y Procesa documento Historico</h1><hr>
 
-<!-- TABLA GENERAL: dos columnas 50/50 -->
+<!-- TABLA GENERAL: organización por filas -->
 <table border="0" cellspacing="0" cellpadding="6" width="100%">
+
+  <!-- ===================== FILA 1: FRAME 1 (izq) + FRAME 2 (der) ===================== -->
   <tr>
-    <!-- COLUMNA 1 -->
+    <!-- COLUMNA: FRAME 1 -->
     <td width="50%" valign="top">
       <table border="1" cellspacing="0" cellpadding="6" width="100%">
         <!-- FRAME 1 (bg #F9F9F9) -->
@@ -55,7 +57,12 @@
             </table>
           </td>
         </tr>
+      </table>
+    </td>
 
+    <!-- COLUMNA: FRAME 2 -->
+    <td width="50%" valign="top">
+      <table border="1" cellspacing="0" cellpadding="6" width="100%">
         <!-- FRAME 2 (bg #F0F0F0) -->
         <tr>
           <td id="frame2" valign="top" bgcolor="#F0F0F0">
@@ -76,7 +83,7 @@
                       <label>Traineddata:&nbsp;</label>
                       <select name="entrena">
                         {% for e in entrenas %}
-                          <option value="{{ e }}">{{ e }}</option>
+                          <option value="{{ e }}" {% if entrena_actual == e %}selected{% endif %}>{{ e }}</option>
                         {% endfor %}
                       </select>
                     </div>
@@ -122,7 +129,7 @@
               </table>
             </form>
 
-            <!-- Línea final: Reiniciar | Calc Similitud | Procesar todos -->
+            <!-- Línea final: Reiniciar | R | G | Calc Similitud | Procesar todos -->
             <table border="0" cellspacing="0" cellpadding="0" width="100%">
               <tr>
                 <td valign="top" align="right">
@@ -132,6 +139,12 @@
                         <form method="post" action="/eliminar_archivos">
                           <input type="submit" value="Reiniciar">
                         </form>
+                      </td>
+                      <td valign="top">
+                        <input type="button" value="R" onclick="mostrarLoteResult()">
+                      </td>
+                      <td valign="top">
+                        <input type="button" value="G" onclick="mostrarGrafico()">
                       </td>
                       <td valign="top">
                         <input type="button" value="Calc Similitud" onclick="calcSimil()">
@@ -147,11 +160,23 @@
 
           </td>
         </tr>
+      </table>
+    </td>
+  </tr>
 
-        <!-- FRAME 3 (bg #E8E8E8) -->
+  <!-- ===================== FILA 2: FRAME 3 (izq) + FRAME 4 (der) ===================== -->
+  <tr>
+    <!-- FRAME 3 -->
+    <td width="50%" valign="top">
+      <table border="1" cellspacing="0" cellpadding="6" width="100%">
         <tr>
           <td id="frame3" valign="top" bgcolor="#E8E8E8">
-            <b>Imagen original</b>
+            <b>
+              Imagen Original
+              {% if seleccion_actual %}
+                [{{ seleccion_actual }}]
+              {% endif %}
+            </b>
             {% if frame3_img_rel %}
               <iframe id="f3_iframe" width="100%" frameborder="0" scrolling="auto"
                 srcdoc="<!DOCTYPE html><html><head><meta charset='utf-8'></head>
@@ -172,13 +197,17 @@
       </table>
     </td>
 
-    <!-- COLUMNA 2 -->
+    <!-- FRAME 4 -->
     <td width="50%" valign="top">
       <table border="1" cellspacing="0" cellpadding="6" width="100%">
-        <!-- FRAME 4 (bg #E0E0E0) -->
         <tr>
           <td id="frame4" valign="top" bgcolor="#E0E0E0">
-            <b>Imagen procesada (modelo)</b>
+            <b>
+              Imagen Original
+              {% if modelo_actual %}
+                [{{ modelo_actual }}]
+              {% endif %}
+            </b>
             {% if frame4_img_rel %}
               <iframe id="f4_iframe" width="100%" frameborder="0" scrolling="auto"
                 srcdoc="<!DOCTYPE html><html><head><meta charset='utf-8'></head>
@@ -196,60 +225,88 @@
             {% endif %}
           </td>
         </tr>
+      </table>
+    </td>
+  </tr>
 
-        <!-- FRAME 5 (bg #D8D8D8) -->
+  <!-- ===================== FILA 3: FRAME 5 + FRAME 6 + FRAME 8 ===================== -->
+  <tr>
+    <!-- FRAME 5 -->
+    <td width="33%" valign="top">
+      <table border="1" cellspacing="0" cellpadding="6" width="100%">
         <tr>
-          <td id="frame5" valign="top" bgcolor="#D8D8D8"><b>Texto OCR</b><br>
-            <table border="0" cellspacing="0" cellpadding="4" width="100%">
-              <tr>
-                <td valign="top" width="70%">
-                  <textarea id="f5_txt" readonly cols="80">{{ frame5_txt or '' }}</textarea>
-                </td>
-                <!-- Panel de resultados (cad1 vs cad2) -->
-                <td valign="top" width="30%">
-                  <div id="simil_box">
-                    <!-- cant1, cant2 y psim se colocan por AJAX -->
-                  </div>
-                </td>
-              </tr>
-            </table>
+          <td id="frame5" valign="top" bgcolor="#D8D8D8">
+            <b>
+              Texto OCR{% if entrena_actual %}: {{ entrena_actual }}{% endif %}
+            </b><br>
+            <textarea id="f5_txt" readonly cols="80">{{ frame5_txt or '' }}</textarea>
+            <div id="simil_box">
+              <!-- cant1, cant2 y psim + WER se colocan por AJAX -->
+            </div>
           </td>
         </tr>
+      </table>
+    </td>
 
-        <!-- FRAME 6 (bg #D0D0D0) -->
+    <!-- FRAME 6 -->
+    <td width="33%" valign="top">
+      <table border="1" cellspacing="0" cellpadding="6" width="100%">
         <tr>
-          <td id="frame6" valign="top" bgcolor="#D0D0D0"><b>Post-proceso</b><br>
-            <table border="0" cellspacing="0" cellpadding="4" width="100%">
-              <tr>
-                <td valign="top" width="70%">
-                  <textarea id="f6_txt" readonly cols="80">{{ frame6_txt or '' }}</textarea>
-                </td>
-                <!-- Panel de resultados (cad3 vs cad2) cuando ppr está marcado -->
-                <td valign="top" width="30%">
-                  <div id="simil_box2">
-                    <!-- cant3, cant2 y psim2 se colocan por AJAX -->
-                  </div>
-                </td>
-              </tr>
-            </table>
+          <td id="frame6" valign="top" bgcolor="#D0D0D0">
+            <b>Post-proceso</b><br>
+            <textarea id="f6_txt" readonly cols="80">{{ frame6_txt or '' }}</textarea>
+            <!-- Panel de resultados (cad3 vs cad2) DEBAJO del texto -->
+            <div id="simil_box2">
+              <!-- cant3, cant2 y psim2 + WER se colocan por AJAX -->
+            </div>
           </td>
         </tr>
+      </table>
+    </td>
 
-        <!-- FRAME 7 (bg #C8C8C8) -->
+    <!-- FRAME 8: GT concatenado (cad2) -->
+    <td width="34%" valign="top">
+      <table border="1" cellspacing="0" cellpadding="6" width="100%">
         <tr>
-          <td id="frame7" valign="top" bgcolor="#C8C8C8"><b>Palabra-Clave</b><br>
-            <textarea id="f7_txt" readonly cols="80">{{ frame7_txt or '' }}</textarea>
+          <td id="frame8" valign="top" bgcolor="#D8D8D8">
+            <b>GT concatenado (cad2)</b><br>
+            <textarea id="f8_txt" readonly cols="80">{{ frame8_txt or '' }}</textarea>
           </td>
         </tr>
       </table>
     </td>
   </tr>
+
+  <!-- ===================== FILA 4: FRAME 7 (50% ancho) ===================== -->
+  <tr>
+    <!-- FRAME 7: 50% de ancho, sin modificar altura -->
+    <td width="50%" valign="top">
+      <table border="1" cellspacing="0" cellpadding="6" width="100%">
+        <tr>
+          <td id="frame7" valign="top" bgcolor="#C8C8C8">
+            <b>Palabra-Clave</b><br>
+            <textarea id="f7_txt" readonly cols="80">{{ frame7_txt or '' }}</textarea>
+          </td>
+        </tr>
+      </table>
+    </td>
+    <!-- Columna vacía para completar 100% -->
+    <td width="50%" valign="top">&nbsp;</td>
+  </tr>
+
 </table>
 
-<!-- ======= Autoajuste y reducción de tipografía (sin CSS externo) ======= -->
+<!-- IFRAMES EMERGENTES PARA TABLA Y GRÁFICO -->
+<iframe id="lote_result" frameborder="1" scrolling="auto"
+        style="position:fixed; display:none; z-index:9999; background-color:white; border:2px solid black;"></iframe>
+
+        <iframe id="result_graf" frameborder="1" scrolling="auto"
+        style="position:fixed; display:none; z-index:9999; background-color:white; border:2px solid black;"></iframe>
+
+<!-- ======= Autoajuste, Similitud y Estadística (sin CSS externo) ======= -->
 <script type="text/javascript">
 (function() {
-  var FONT_PX = 12; // reducir texto interfaces
+  var FONT_PX = 10;
 
   function setFontSize(containerId) {
     var c = document.getElementById(containerId);
@@ -268,7 +325,7 @@
     var top = rect.top;
     var bottomPad = (typeof pad === "number" ? pad : 12);
     var available = Math.max(100, Math.floor(window.innerHeight - top - bottomPad));
-    if (el.tagName === "IFRAME") {
+    if (el.tagName === "IFRAME" || el.tagName === "TEXTAREA") {
       el.setAttribute("height", available);
       el.style.height = available + "px";
     } else {
@@ -276,7 +333,6 @@
     }
   }
 
-  // Multiplicador para el frame 3 (300%)
   function setHeightToViewportMult(id, pad, mult) {
     var el = document.getElementById(id);
     if (!el) return;
@@ -285,7 +341,7 @@
     var bottomPad = (typeof pad === "number" ? pad : 12);
     var available = Math.max(100, Math.floor(window.innerHeight - top - bottomPad));
     var h = Math.max(100, Math.floor(available * (mult || 1)));
-    if (el.tagName === "IFRAME") {
+    if (el.tagName === "IFRAME" || el.tagName === "TEXTAREA") {
       el.setAttribute("height", h);
       el.style.height = h + "px";
     } else {
@@ -294,11 +350,12 @@
   }
 
   function resizeAll() {
-    setHeightToViewportMult("f3_iframe", 12, 3.0); // 300% en frame 3
+    setHeightToViewport("f3_iframe", 12);
     setHeightToViewport("f4_iframe", 12);
-    setHeightToViewport("f5_txt",   12);
-    setHeightToViewport("f6_txt",   12);
-    setHeightToViewport("f7_txt",   12);
+    setHeightToViewportMult("f5_txt", 12, 3.0);
+    setHeightToViewportMult("f6_txt", 12, 3.0);
+    setHeightToViewportMult("f8_txt", 12, 3.0);
+    setHeightToViewport("f7_txt", 12);
   }
 
   function applySmallFontsAll() {
@@ -309,6 +366,7 @@
     setFontSize("frame5");
     setFontSize("frame6");
     setFontSize("frame7");
+    setFontSize("frame8");
   }
 
   // Botón "Procesar todos"
@@ -323,7 +381,51 @@
     form.submit();
   };
 
-  // Botón "Calc Similitud" (AJAX, sin refrescar frames 3–7)
+  // ====== Grabar en result2 (backend evita duplicados trained+imagen) ======
+  function guardarResult2SiNoExiste(s1_c, s1_r, s2_c, p1_c, p2_c) {
+    var modeloSel  = document.getElementsByName("modelo")[0];
+    var entrenaSel = document.getElementsByName("entrena")[0];
+    var archSel    = document.getElementById("arch");
+
+    var modeloVal  = "";
+    var entrenaVal = "";
+    var imagenVal  = "";
+
+    if (modeloSel && modeloSel.selectedIndex >= 0) {
+      modeloVal = modeloSel.options[modeloSel.selectedIndex].value || "";
+    }
+    if (entrenaSel && entrenaSel.selectedIndex >= 0) {
+      entrenaVal = entrenaSel.options[entrenaSel.selectedIndex].value || "";
+    }
+    if (archSel) {
+      imagenVal = archSel.value || "";
+    }
+
+    if (!entrenaVal || !imagenVal) {
+      return;
+    }
+
+    var payload = {
+      modelo:  modeloVal,
+      trained: entrenaVal,
+      imagen:  imagenVal,
+      s1_c:    (typeof s1_c === "number" ? s1_c : 0),
+      s1_r:    (typeof s1_r === "number" ? s1_r : 0),
+      s2_c:    (typeof s2_c === "number" ? s2_c : 0),
+      p1_c:    (typeof p1_c === "number" ? p1_c : 0),
+      p2_c:    (typeof p2_c === "number" ? p2_c : 0)
+    };
+
+    fetch("/guardar_result2", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    }).catch(function(err) {
+      // silencioso
+    });
+  }
+
+  // Botón "Calc Similitud" (AJAX)
   window.calcSimil = function() {
     var sel = document.getElementById("arch");
     if (!sel || sel.options.length === 0) return;
@@ -337,12 +439,18 @@
       if (box1) box1.innerHTML = "<b>(Seleccione una imagen)</b>";
       return;
     }
-    if (val.charAt(val.length - 1) !== "#") {
-      if (box1) box1.innerHTML = "<b>La selección no tiene '#': no hay GT en imagesp para comparar.</b>";
+
+    var last = val.charAt(val.length - 1);
+    if (last !== "#" && last !== "+") {
+      if (box1) {
+        box1.innerHTML = "<b>La selección no tiene '+' ni '#': no hay texto base para comparar.</b>";
+      }
+      if (box2) {
+        box2.innerHTML = "";
+      }
       return;
     }
 
-    // Detectar si el checkbox ppr está marcado
     var pprChecked = false;
     try {
       var pprEl = document.querySelector('input[name="ppr"]');
@@ -363,36 +471,99 @@
         return;
       }
 
-      // Panel 1: OCR (cad1 vs cad2), junto a f5_txt
+      // -------- PANEL 1: OCR (cad1 vs cad2) --------
       if (box1) {
-        var ps = (typeof js.psim === "number") ? js.psim.toFixed(2) : js.psim;
+        var cant1 = (typeof js.cant1 === "number") ? js.cant1 : 0;
+        var cant2 = (typeof js.cant2 === "number") ? js.cant2 : 0;
+        var ps    = (typeof js.psim  === "number") ? js.psim.toFixed(2) : js.psim;
+
+        var coinc_w = (typeof js.coinc_w === "number") ? js.coinc_w : 0;
+        var n_ref   = (typeof js.n_ref   === "number") ? js.n_ref   : 0;
+        var ps_w    = "0.00";
+        if (n_ref > 0) {
+          ps_w = (coinc_w * 100.0 / n_ref).toFixed(2);
+        }
+
         box1.innerHTML =
           "<table border='0' cellspacing='0' cellpadding='2'>" +
-            "<tr><td><b>Cant. palabras similares:</b></td><td>&nbsp;" + js.cant1 + "</td></tr>" +
-            "<tr><td><b>Cant. palabras texto base:</b></td><td>&nbsp;" + js.cant2 + "</td></tr>" +
-            "<tr><td><b>% similitud:</b></td><td>&nbsp;" + ps + "</td></tr>" +
+            "<tr><td></td><td><b>Simil1</b></td><td><b>Simil2(Wer)</b></td></tr>" +
+            "<tr>" +
+              "<td><b>Coinc</b></td>" +
+              "<td>&nbsp;" + cant1 + "</td>" +
+              "<td>&nbsp;" + coinc_w + "</td>" +
+            "</tr>" +
+            "<tr>" +
+              "<td><b>Refer</b></td>" +
+              "<td>&nbsp;" + cant2 + "</td>" +
+              "<td>&nbsp;" + n_ref + "</td>" +
+            "</tr>" +
+            "<tr>" +
+              "<td><b>%</b></td>" +
+              "<td>&nbsp;" + ps + "</td>" +
+              "<td>&nbsp;" + ps_w + "</td>" +
+            "</tr>" +
           "</table>";
       }
 
-      // Panel 2: Post-proceso (cad3 vs cad2), solo si ppr estaba marcado
+      // -------- PANEL 2: Post-proceso (cad3 vs cad2) --------
       if (box2) {
         if (pprChecked && js.hasOwnProperty("psim2")) {
           if (js.cant3 == null && js.psim2 == null) {
             var w = js.warn ? js.warn : "(sin post-proceso)";
             box2.innerHTML = "<b>Post-proceso:</b> " + w;
           } else {
-            var ps2 = (typeof js.psim2 === "number") ? js.psim2.toFixed(2) : js.psim2;
+            var cant3 = (typeof js.cant3 === "number") ? js.cant3 : 0;
+            var ps2   = (typeof js.psim2 === "number") ? js.psim2.toFixed(2) : js.psim2;
+
+            var coinc_w2 = (typeof js.coinc_w2 === "number") ? js.coinc_w2 : 0;
+            var n_ref2   = (typeof js.n_ref2   === "number") ? js.n_ref2   : 0;
+            var ps_w2    = "0.00";
+            if (n_ref2 > 0) {
+              ps_w2 = (coinc_w2 * 100.0 / n_ref2).toFixed(2);
+            }
+
             box2.innerHTML =
               "<table border='0' cellspacing='0' cellpadding='2'>" +
-                "<tr><td><b>Cant. palabras similares:</b></td><td>&nbsp;" + js.cant3 + "</td></tr>" +
-                "<tr><td><b>Cant. palabras texto base:</b></td><td>&nbsp;" + js.cant2 + "</td></tr>" +
-                "<tr><td><b>% similitud:</b></td><td>&nbsp;" + ps2 + "</td></tr>" +
+                "<tr><td></td><td><b>Simil1</b></td><td><b>Simil2(WER)</b></td></tr>" +
+                "<tr>" +
+                  "<td><b>Coinc</b></td>" +
+                  "<td>&nbsp;" + cant3 + "</td>" +
+                  "<td>&nbsp;" + coinc_w2 + "</td>" +
+                "</tr>" +
+                "<tr>" +
+                  "<td><b>Refer</b></td>" +
+                  "<td>&nbsp;" + js.cant2 + "</td>" +
+                  "<td>&nbsp;" + n_ref2 + "</td>" +
+                "</tr>" +
+                "<tr>" +
+                  "<td><b>%</b></td>" +
+                  "<td>&nbsp;" + ps2 + "</td>" +
+                  "<td>&nbsp;" + ps_w2 + "</td>" +
+                "</tr>" +
               "</table>";
           }
         } else {
-          box2.innerHTML = ""; // ppr desmarcado: no se muestra nada
+          box2.innerHTML = "";
         }
       }
+
+      // ---- Grabar en result2 (si backend lo acepta) ----
+      try {
+        var cant1_g   = (typeof js.cant1   === "number") ? js.cant1   : 0;
+        var cant2_g   = (typeof js.cant2   === "number") ? js.cant2   : 0;
+        var coinc_w_g = (typeof js.coinc_w === "number") ? js.coinc_w : 0;
+
+        var p1_c_val = (typeof js.cant3    === "number") ? js.cant3    : 0;
+        var p2_c_val = (typeof js.coinc_w2 === "number") ? js.coinc_w2 : 0;
+
+        guardarResult2SiNoExiste(
+          cant1_g,    // s1_c
+          cant2_g,    // s1_r
+          coinc_w_g,  // s2_c
+          p1_c_val,   // p1_c
+          p2_c_val    // p2_c
+        );
+      } catch(e) {}
     })
     .catch(function(err) {
       if (box1) box1.innerHTML = "<b>Error:</b> " + (err && err.message ? err.message : err);
@@ -400,9 +571,484 @@
     });
   };
 
-  // (placeholder) vista previa al cambiar combo; no recargamos frames
+  // Placeholder vista previa
   window.previewAll = function(val) {};
 
+  // ====== Construcción HTML para lote_result (tabla) ======
+  function buildLoteResultHTML(text) {
+    var lines = (text || "").split(/\r?\n/);
+    var records = [];
+    var i, ln, cols;
+
+    for (i = 0; i < lines.length; i++) {
+      ln = lines[i];
+      if (!ln) continue;
+      cols = ln.split("\t");
+      if (cols.length < 8) continue;
+
+      var modelo  = cols[0] || "";
+      var trained = cols[1] || "";
+      var imagen  = cols[2] || "";
+      var s1_c    = parseInt(cols[3] || "0", 10) || 0;
+      var s1_r    = parseInt(cols[4] || "0", 10) || 0;
+      var s2_c    = parseInt(cols[5] || "0", 10) || 0;
+      var p1_c    = parseInt(cols[6] || "0", 10) || 0;
+      var p2_c    = parseInt(cols[7] || "0", 10) || 0;
+
+      if (s1_r <= 0) continue;
+
+      var p1 = (s1_c * 100.0) / s1_r;
+      var p2 = (s2_c * 100.0) / s1_r;
+      var p3 = (p1_c * 100.0) / s1_r;
+      var p4 = (p2_c * 100.0) / s1_r;
+
+      records.push({
+        modelo: modelo,
+        trained: trained,
+        imagen: imagen,
+        s1_c: s1_c,
+        s1_r: s1_r,
+        s2_c: s2_c,
+        p1_c: p1_c,
+        p2_c: p2_c,
+        p1: p1,
+        p2: p2,
+        p3: p3,
+        p4: p4
+      });
+    }
+
+    if (records.length === 0) {
+  var h0 = "<!DOCTYPE html><html><head><meta charset='utf-8'></head>" +
+           "<body style='font-family:Arial; font-size:9px; margin:4px;'>" +
+           "<div style='text-align:right;'>" +
+             "<button onclick=\"try{parent.document.getElementById('lote_result').style.display='none';}catch(e){}\">" +
+               "Cerrar" +
+             "</button>" +
+           "</div>" +
+           "<div align='center'><b>Tabla de Similitud vs Pag Texto/Iteraciones</b></div>" +
+           "<br><div align='center'><b>(Sin datos en result2)</b></div>" +
+           "</body></html>";
+  return { html: h0, filas: 0 };
+}
+
+    records.sort(function(a, b) {
+      if (a.trained < b.trained) return -1;
+      if (a.trained > b.trained) return 1;
+      if (a.imagen  < b.imagen)  return -1;
+      if (a.imagen  > b.imagen)  return 1;
+      return 0;
+    });
+
+    var html =
+  "<!DOCTYPE html><html><head><meta charset='utf-8'></head>" +
+  "<body style='font-family:Arial; font-size:9px; margin:4px;'>" +
+  "<div style='text-align:right;'>" +
+    "<button onclick=\"try{parent.document.getElementById('lote_result').style.display='none';}catch(e){}\">" +
+      "Cerrar" +
+    "</button>" +
+  "</div>" +
+  "<div align='center'><b>Tabla de Similitud vs Pag Texto/Iteraciones</b></div>" +
+  "<br>" +
+  "<div align='center'>" +
+  "<table border='1' cellspacing='0' cellpadding='2'>" +
+  
+      "<tr>" +
+        "<th>Entrena</th>" +
+        "<th>Imagen</th>" +
+        "<th>OCR Sim1 q</th>" +
+        "<th>% OCR Sim1</th>" +
+        "<th>OCR Sim2 q</th>" +
+        "<th>% OCR Sim2</th>" +
+        "<th>Post Sim1 q</th>" +
+        "<th>% Post Sim1</th>" +
+        "<th>Post Sim2 q</th>" +
+        "<th>% Post Sim2</th>" +
+      "</tr>";
+
+    var filasVisibles = 0;
+    var currentTrained = null;
+    var sumP1 = 0.0, sumP2 = 0.0, sumP3 = 0.0, sumP4 = 0.0, countG = 0;
+
+    function addResumenGrupo(trainedName) {
+      if (!trainedName || countG <= 0) return;
+      var p1m = sumP1 / countG;
+      var p2m = sumP2 / countG;
+      var p3m = sumP3 / countG;
+      var p4m = sumP4 / countG;
+
+      html += "<tr>" +
+        "<td><b>PROM</b></td>" +
+        "<td><b>" + trainedName + "</b></td>" +
+        "<td></td>" +
+        "<td><b>" + p1m.toFixed(2) + "</b></td>" +
+        "<td></td>" +
+        "<td><b>" + p2m.toFixed(2) + "</b></td>" +
+        "<td></td>" +
+        "<td><b>" + p3m.toFixed(2) + "</b></td>" +
+        "<td></td>" +
+        "<td><b>" + p4m.toFixed(2) + "</b></td>" +
+      "</tr>";
+      filasVisibles++;
+    }
+
+    for (i = 0; i < records.length; i++) {
+      var r = records[i];
+
+      if (currentTrained !== null && r.trained !== currentTrained) {
+        addResumenGrupo(currentTrained);
+        sumP1 = sumP2 = sumP3 = sumP4 = 0.0;
+        countG = 0;
+      }
+
+      if (currentTrained === null || r.trained !== currentTrained) {
+        currentTrained = r.trained;
+      }
+
+      var ocr1q = r.s1_c + "/" + r.s1_r;
+      var ocr2q = r.s2_c + "/" + r.s1_r;
+      var pos1q = r.p1_c + "/" + r.s1_r;
+      var pos2q = r.p2_c + "/" + r.s1_r;
+
+      html += "<tr>" +
+        "<td>" + r.trained + "</td>" +
+        "<td>" + r.imagen + "</td>" +
+        "<td>" + ocr1q + "</td>" +
+        "<td>" + r.p1.toFixed(2) + "</td>" +
+        "<td>" + ocr2q + "</td>" +
+        "<td>" + r.p2.toFixed(2) + "</td>" +
+        "<td>" + pos1q + "</td>" +
+        "<td>" + r.p3.toFixed(2) + "</td>" +
+        "<td>" + pos2q + "</td>" +
+        "<td>" + r.p4.toFixed(2) + "</td>" +
+      "</tr>";
+
+      filasVisibles++;
+      sumP1 += r.p1;
+      sumP2 += r.p2;
+      sumP3 += r.p3;
+      sumP4 += r.p4;
+      countG += 1;
+    }
+
+    addResumenGrupo(currentTrained);
+
+    html += "</table></div></body></html>";
+
+    return { html: html, filas: filasVisibles };
+  }
+
+  // ====== Construcción HTML para result_graf (gráfico) ======
+  function buildGraficoHTML(text) {
+    var lines = (text || "").split(/\r?\n/);
+    var records = [];
+    var i, ln, cols;
+
+    for (i = 0; i < lines.length; i++) {
+      ln = lines[i];
+      if (!ln) continue;
+      cols = ln.split("\t");
+      if (cols.length < 8) continue;
+
+      var modelo  = cols[0] || "";
+      var trained = cols[1] || "";
+      var imagen  = cols[2] || "";
+      var s1_c    = parseInt(cols[3] || "0", 10) || 0;
+      var s1_r    = parseInt(cols[4] || "0", 10) || 0;
+      var s2_c    = parseInt(cols[5] || "0", 10) || 0;
+      var p1_c    = parseInt(cols[6] || "0", 10) || 0;
+      var p2_c    = parseInt(cols[7] || "0", 10) || 0;
+
+      if (s1_r <= 0) continue;
+
+      var p1 = (s1_c * 100.0) / s1_r;
+      var p2 = (s2_c * 100.0) / s1_r;
+      var p3 = (p1_c * 100.0) / s1_r;
+      var p4 = (p2_c * 100.0) / s1_r;
+
+      records.push({
+        modelo: modelo,
+        trained: trained,
+        imagen: imagen,
+        s1_c: s1_c,
+        s1_r: s1_r,
+        s2_c: s2_c,
+        p1_c: p1_c,
+        p2_c: p2_c,
+        p1: p1,
+        p2: p2,
+        p3: p3,
+        p4: p4
+      });
+    }
+
+    if (records.length === 0) {
+      var h0 = "<!DOCTYPE html><html><head><meta charset='utf-8'></head>" +
+               "<body style='font-family:Arial; font-size:10px; margin:4px;'>" +
+               "<div align='center'><b>Similitud Palabras vs Texto Referencia</b></div>" +
+               "<br><div align='center'>(Sin datos en result2)</div>" +
+               "</body></html>";
+      return { html: h0 };
+    }
+
+    var groupStats = {};
+    for (i = 0; i < records.length; i++) {
+      var r = records[i];
+      if (r.s1_r <= 0) continue;
+      if (!groupStats[r.trained]) {
+        groupStats[r.trained] = { sumP1:0, sumP2:0, sumP3:0, sumP4:0, n:0 };
+      }
+      groupStats[r.trained].sumP1 += r.p1;
+      groupStats[r.trained].sumP2 += r.p2;
+      groupStats[r.trained].sumP3 += r.p3;
+      groupStats[r.trained].sumP4 += r.p4;
+      groupStats[r.trained].n     += 1;
+    }
+
+    var fullLabels = [];
+    for (var key in groupStats) {
+      if (groupStats.hasOwnProperty(key)) {
+        fullLabels.push(key);
+      }
+    }
+    fullLabels.sort();
+
+    var p1List = [], p2List = [], p3List = [], p4List = [];
+    for (i = 0; i < fullLabels.length; i++) {
+      var gname = fullLabels[i];
+      var st = groupStats[gname];
+      if (!st || st.n <= 0) continue;
+      p1List.push(st.sumP1 / st.n);
+      p2List.push(st.sumP2 / st.n);
+      p3List.push(st.sumP3 / st.n);
+      p4List.push(st.sumP4 / st.n);
+    }
+
+    var n = fullLabels.length;
+    if (n === 0) {
+      var h1 = "<!DOCTYPE html><html><head><meta charset='utf-8'></head>" +
+               "<body style='font-family:Arial; font-size:10px; margin:4px;'>" +
+               "<div align='center'><b>Similitud Palabras vs Texto Referencia</b></div>" +
+               "<br><div align='center'>(Sin datos agrupados)</div>" +
+               "</body></html>";
+      return { html: h1 };
+    }
+
+    var width  = 900;
+    var height = 500;
+    var marginLeft   = 80;
+    var marginRight  = 40;
+    var marginTop    = 60;
+    var marginBottom = 80;
+    var plotW = width  - marginLeft - marginRight;
+    var plotH = height - marginTop  - marginBottom;
+
+    var yMin = 0, yMax = 100, yStep = 10;
+
+    function xPos(idx) {
+      if (n === 1) return marginLeft + plotW/2;
+      return marginLeft + (plotW * idx) / (n - 1);
+    }
+    function yPos(val) {
+      if (val < yMin) val = yMin;
+      if (val > yMax) val = yMax;
+      var t = (val - yMin) / (yMax - yMin);
+      return marginTop + (1.0 - t) * plotH;
+    }
+
+    var svg = "";
+    svg += "<svg width='" + width + "' height='" + height + "' " +
+           "xmlns='http://www.w3.org/2000/svg' " +
+           "style='font-family:Arial; font-size:10px;'>";
+
+    svg += "<text x='" + (width/2) + "' y='" + (marginTop - 25) + "' " +
+           "text-anchor='middle' style='font-size:16px; font-weight:bold;'>" +
+           "Similitud Palabras vs Texto Referencia</text>";
+
+    svg += "<text x='" + (marginLeft - 50) + "' y='" + (marginTop + plotH/2) + "' " +
+           "text-anchor='middle' transform='rotate(-90 " + (marginLeft - 50) + " " +
+           (marginTop + plotH/2) + ")' style='font-size:12px; font-weight:bold;'>" +
+           "% Similitud Palabras</text>";
+
+    svg += "<text x='" + (marginLeft + plotW/2) + "' y='" + (marginTop + plotH + 50) + "' " +
+           "text-anchor='middle' style='font-size:12px; font-weight:bold;'>" +
+           "Cant_Imagenes+Iteraciones</text>";
+
+    var x0 = marginLeft, y0 = marginTop + plotH;
+    var x1 = marginLeft + plotW, y1 = marginTop;
+
+    svg += "<line x1='" + x0 + "' y1='" + y1 + "' x2='" + x0 + "' y2='" + y0 + "' stroke='black' stroke-width='1' />";
+    svg += "<line x1='" + x0 + "' y1='" + y0 + "' x2='" + x1 + "' y2='" + y0 + "' stroke='black' stroke-width='1' />";
+
+    for (var yVal = yMin; yVal <= yMax; yVal += yStep) {
+      var yy = yPos(yVal);
+      svg += "<line x1='" + x0 + "' y1='" + yy + "' x2='" + x1 + "' y2='" + yy + "' stroke='#DDDDDD' stroke-width='1' />";
+      svg += "<text x='" + (marginLeft - 10) + "' y='" + (yy + 3) + "' text-anchor='end'>" + yVal + "</text>";
+    }
+
+    for (i = 0; i < n; i++) {
+      var gx = xPos(i);
+      var fullName = fullLabels[i] || "";
+      var shortName;
+      // nom_gru[5:8] → substring(5, 8)
+      if (fullName.length >= 8) {
+        shortName = fullName.substring(5, 8);
+      } else if (fullName.length > 3) {
+        shortName = fullName.substring(fullName.length - 3);
+      } else {
+        shortName = fullName;
+      }
+
+      svg += "<line x1='" + gx + "' y1='" + y0 + "' x2='" + gx + "' y2='" + (y0 + 5) + "' stroke='black' stroke-width='1' />";
+      svg += "<text x='" + gx + "' y='" + (y0 + 18) + "' text-anchor='middle' style='font-size:10px;'>" +
+             shortName + "</text>";
+    }
+
+    function pathLine(vals) {
+      var d = "";
+      for (var j = 0; j < n; j++) {
+        var xg = xPos(j);
+        var yg = yPos(vals[j]);
+        if (j === 0) d += "M" + xg + "," + yg;
+        else d += " L" + xg + "," + yg;
+      }
+      return d;
+    }
+
+    svg += "<path d='" + pathLine(p1List) + "' stroke='blue' fill='none' stroke-width='2' />";
+    svg += "<path d='" + pathLine(p2List) + "' stroke='green' fill='none' stroke-width='2' />";
+    svg += "<path d='" + pathLine(p3List) + "' stroke='red' fill='none' stroke-width='2' />";
+    svg += "<path d='" + pathLine(p4List) + "' stroke='orange' fill='none' stroke-width='2' />";
+
+    function drawPoints(vals, color) {
+      for (var j = 0; j < n; j++) {
+        var xg = xPos(j);
+        var yg = yPos(vals[j]);
+        svg += "<circle cx='" + xg + "' cy='" + yg + "' r='3' fill='" + color + "' />";
+        svg += "<text x='" + (xg + 5) + "' y='" + (yg - 5) + "' style='font-size:9px;' fill='" + color + "'>" +
+               vals[j].toFixed(1) + "%</text>";
+      }
+    }
+
+    drawPoints(p1List, "blue");
+    drawPoints(p2List, "green");
+    drawPoints(p3List, "red");
+    drawPoints(p4List, "orange");
+
+    var lx = marginLeft + 10;
+    var ly = marginTop - 10;
+    function legendEntry(label, color) {
+      var out = "";
+      out += "<rect x='" + lx + "' y='" + (ly - 8) + "' width='20' height='3' fill='" + color + "' />";
+      out += "<text x='" + (lx + 25) + "' y='" + (ly - 4) + "' style='font-size:10px;'>" +
+             label + "</text>";
+      ly += 14;
+      return out;
+    }
+
+    svg += legendEntry("P1: % OCR Similitud 1", "blue");
+    svg += legendEntry("P2: % OCR Similitud 2", "green");
+    svg += legendEntry("P3: % Post Similitud 1", "red");
+    svg += legendEntry("P4: % Post Similitud 2", "orange");
+
+    svg += "</svg>";
+
+    var html =
+  "<!DOCTYPE html><html><head><meta charset='utf-8'></head>" +
+  "<body style='margin:4px; font-family:Arial; font-size:10px;'>" +
+    "<div style='text-align:right; margin-bottom:4px;'>" +
+      "<button onclick=\"try{parent.document.getElementById('result_graf').style.display='none';}catch(e){}\">" +
+        "Cerrar" +
+      "</button>" +
+    "</div>" +
+    svg +
+  "</body></html>";
+
+return { html: html };
+  }
+
+  // ====== Mostrar iframe lote_result centrado ======
+  window.mostrarLoteResult = function() {
+    var ifr = document.getElementById("lote_result");
+    if (!ifr) return;
+
+    fetch("/static/estadistica/result2?t=" + new Date().getTime())
+      .then(function(r){ return r.ok ? r.text() : ""; })
+      .then(function(text) {
+        var res = buildLoteResultHTML(text);
+        var html = res && res.html ? res.html : "";
+        var filas = res && typeof res.filas === "number" ? res.filas : 0;
+
+        ifr.srcdoc = html;
+
+        var maxW = Math.min(window.innerWidth - 40, 900);
+        var rowH = 20;
+        var baseH = 80;
+        var h = baseH + rowH * (filas > 0 ? Math.min(filas, 10) : 3);
+        h = Math.min(h, window.innerHeight - 40);
+
+        ifr.style.width = maxW + "px";
+        ifr.style.height = h + "px";
+
+        var left = Math.max(10, Math.floor((window.innerWidth  - maxW) / 2));
+        var top  = Math.max(10, Math.floor((window.innerHeight - h)   / 2));
+        ifr.style.left = left + "px";
+        ifr.style.top  = top + "px";
+
+        ifr.style.display = "block";
+      })
+      .catch(function(err) {
+        ifr.srcdoc = "<!DOCTYPE html><html><head><meta charset='utf-8'></head>" +
+                     "<body>Error cargando tabla: " +
+                     (err && err.message ? err.message : err) +
+                     "</body></html>";
+        ifr.style.width = "600px";
+        ifr.style.height = "200px";
+        ifr.style.left = "50px";
+        ifr.style.top  = "50px";
+        ifr.style.display = "block";
+      });
+  };
+
+  // ====== Mostrar iframe result_graf centrado ======
+  window.mostrarGrafico = function() {
+    var ifr = document.getElementById("result_graf");
+    if (!ifr) return;
+
+    fetch("/static/estadistica/result2?t=" + new Date().getTime())
+      .then(function(r){ return r.ok ? r.text() : ""; })
+      .then(function(text) {
+        var res = buildGraficoHTML(text);
+        var html = res && res.html ? res.html : "";
+
+        ifr.srcdoc = html;
+
+        var w = Math.min(window.innerWidth - 40, 920);
+        var h = Math.min(window.innerHeight - 40, 520);
+
+        var left = Math.max(10, Math.floor((window.innerWidth  - w) / 2));
+        var top  = Math.max(10, Math.floor((window.innerHeight - h) / 2));
+
+        ifr.style.width = w + "px";
+        ifr.style.height = h + "px";
+        ifr.style.left = left + "px";
+        ifr.style.top  = top + "px";
+        ifr.style.display = "block";
+      })
+      .catch(function(err) {
+        ifr.srcdoc = "<!DOCTYPE html><html><head><meta charset='utf-8'></head>" +
+                     "<body>Error cargando gráfico: " +
+                     (err && err.message ? err.message : err) +
+                     "</body></html>";
+        ifr.style.width = "600px";
+        ifr.style.height = "200px";
+        ifr.style.left = "50px";
+        ifr.style.top  = "50px";
+        ifr.style.display = "block";
+      });
+  };
+
+  // Inicialización
   window.addEventListener("load", function() {
     applySmallFontsAll();
     resizeAll();
@@ -414,6 +1060,7 @@
     applySmallFontsAll();
     resizeAll();
   });
+
 })();
 </script>
 

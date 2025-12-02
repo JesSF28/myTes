@@ -1,0 +1,10 @@
+PALABRAS CLAVE (TF-IDF):
+garcia, sr, gabilan
+
+AVL PRE-ORDER:
+garcia, gabilan, sr
+
+AÑO DETECTADO: (ninguno)
+
+REMITENTE(S): (ninguno)
+DESTINATARIO(S): Gabilan

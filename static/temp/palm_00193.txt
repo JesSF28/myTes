@@ -1,0 +1,10 @@
+PALABRAS CLAVE (TF-IDF):
+plazo, provisional, procedente
+
+AVL PRE-ORDER:
+procedente, plazo, provisional
+
+AÑO DETECTADO: (ninguno)
+
+REMITENTE(S): (ninguno)
+DESTINATARIO(S): Corona

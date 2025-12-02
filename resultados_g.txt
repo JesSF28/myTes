@@ -1,0 +1,36 @@
+Considerando:
+1. proceso_vol.py
+2. lote.html
+
+El codigo respectivo:
+1. proceso_vol.py
+2. lote.html
+
+Modificar para:
+a) Grabar en archivo static\estadistica\result2, los atributos:
+   - Valor elegido de combo name="modelo", con etiqueta "modelo"
+   - Valor elegido de combo name="entrena", con etiqueta "trained"
+   - Valor elegido de combo name="arch", con etiqueta "imagen"
+   - Valor de cant1, con etiqueta "s1_c"
+   - Valor de cant2, con etiqueta "s1_r"
+   - Valor de coinc_w, con etiqueta "s2_c"
+   - Valor de cant3, con etiqueta "p1_c"
+   - Valor de coinc_w2, con etiqueta "p2_c"
+b) En frame 2, en la misma linea del boton "Reiniciar", alineado a la izquierda, generar el boton "R"
+c) Al hacer click en boton "R" exhibir iframe "lote_result" emergente sobre pantalla actual para:
+   - Leer archivo static\estadistica\result2
+   - Exhibir con estructura matricial:
+     . Filas: valor de atributos "trained"+"imagen" con Stitulo "Entrena" e "Imagen"
+     . Columna 1: s1_c,con titulo "OCR Sim1 q"
+     . Columna 2: s2_c,con titulo "OCR Sim2 q"
+     . Columna 3: s1_r, con titulo "Refer q"
+     . Columna 4: s1_c/s1_r*100, con titulo "% OCR Sim1"
+     . Columna 5: s2_c/s1_r*100, con titulo "% OCR Sim2"
+
+     . Columna 6: p1_c,con titulo "Post Sim1 q"
+     . Columna 7: p2_c,con titulo "Post Sim2 q"
+     . Columna 9: p1_c/s1_r*100, con titulo "% Post Sim1"
+     . Columna 10: p2_c/s1_r*100, con titulo "% Post Sim2"
+d) Utilizar matriz con letras reducidas para las celdas correspondientes
+
+Generar codigo adecuado y eficiente 
